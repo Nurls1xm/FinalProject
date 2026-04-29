@@ -1,0 +1,188 @@
+=== SECURITY CHECKLIST ===
+
+Модуль 2: Безопасность и Сеть (10 баллов)
+
+=== ЧТО РЕАЛИЗОВАНО ===
+
+✓ SSH Hardening
+✓ SSL/TLS Certificates
+✓ Firewall (UFW)
+✓ Reverse Proxy (Nginx)
+✓ Fail2Ban (защита от атак)
+✓ Управление пользователями
+✓ Резервное копирование
+
+=== ИНСТРУКЦИИ ПО НАСТРОЙКЕ ===
+
+1. БАЗОВАЯ НАСТРОЙКА БЕЗОПАСНОСТИ
+   sudo ./scripts/security-setup.sh
+
+2. НАСТРОЙКА SSL СЕРТИФИКАТОВ
+   sudo ./docker/nginx/ssl-setup.sh
+
+3. ПРОВЕРКА СТАТУСА СЕРВИСОВ
+   sudo systemctl status nginx
+   sudo systemctl status fail2ban
+   sudo ufw status
+
+=== SSH HARDENING ===
+
+Что настроено:
+- PermitRootLogin no (отключен вход под root)
+- Protocol 2 (только SSH версии 2)
+- MaxAuthTries 3 (максимум 3 попытки входа)
+- PubkeyAuthentication yes (вход по ключу)
+- ClientAliveInterval 300 (таймаут неактивности)
+
+Создание SSH ключа:
+ssh-keygen -t rsa -b 4096 -C "your_email@example.com"
+
+Копирование ключа на сервер:
+ssh-copy-id user@server_ip
+
+=== FIREWALL (UFW) ===
+
+Открытые порты:
+- 22 (SSH)
+- 80 (HTTP)
+- 443 (HTTPS)
+- 5432 (PostgreSQL - только localhost)
+
+Команды:
+sudo ufw status                 # Статус
+sudo ufw allow 8080/tcp         # Открыть порт
+sudo ufw deny 8080/tcp          # Закрыть порт
+sudo ufw delete allow 8080/tcp  # Удалить правило
+
+=== FAIL2BAN ===
+
+Защита от:
+- SSH брутфорс атак
+- Nginx HTTP auth атак
+- Bad bots
+- Proxy атак
+
+Команды:
+sudo fail2ban-client status                    # Общий статус
+sudo fail2ban-client status sshd               # Статус SSH jail
+sudo fail2ban-client set sshd unbanip IP       # Разблокировать IP
+sudo fail2ban-client set sshd banip IP         # Заблокировать IP
+
+Логи:
+sudo tail -f /var/log/fail2ban.log
+
+=== SSL/TLS СЕРТИФИКАТЫ ===
+
+Production (Let's Encrypt):
+sudo certbot --nginx -d yourdomain.com
+sudo certbot renew --dry-run  # Тест обновления
+sudo certbot certificates      # Список сертификатов
+
+Development (самоподписанный):
+Автоматически создается в docker/nginx/ssl/
+
+=== NGINX REVERSE PROXY ===
+
+Конфигурация: docker/nginx/nginx.conf
+
+Security Headers:
+- X-Frame-Options: SAMEORIGIN
+- X-Content-Type-Options: nosniff
+- X-XSS-Protection: 1; mode=block
+- Referrer-Policy: no-referrer-when-downgrade
+
+Rate Limiting:
+- 10 запросов/секунду
+- Burst: 20 запросов
+
+Команды:
+sudo nginx -t                  # Проверка конфигурации
+sudo systemctl reload nginx    # Перезагрузка
+sudo tail -f /var/log/nginx/error.log
+
+=== РЕЗЕРВНОЕ КОПИРОВАНИЕ ===
+
+Автоматический бэкап:
+- Расписание: Ежедневно в 2:00 AM
+- Хранение: 7 дней
+- Путь: /var/backups/gocart/
+
+Ручной бэкап:
+sudo /usr/local/bin/gocart-backup.sh
+
+Восстановление:
+psql -U gocart_user -d gocart_db < /var/backups/gocart/db_backup_YYYYMMDD_HHMMSS.sql
+
+=== УПРАВЛЕНИЕ ПОЛЬЗОВАТЕЛЯМИ ===
+
+Создан непривилегированный пользователь: gocart
+
+Команды:
+sudo useradd -r -s /bin/false gocart    # Создать
+sudo usermod -aG docker gocart          # Добавить в группу
+sudo deluser gocart                     # Удалить
+
+=== МОНИТОРИНГ БЕЗОПАСНОСТИ ===
+
+Проверка открытых портов:
+sudo netstat -tulpn
+
+Проверка активных подключений:
+sudo ss -tunap
+
+Проверка логов аутентификации:
+sudo tail -f /var/log/auth.log
+
+Проверка попыток входа:
+sudo lastb
+
+Проверка успешных входов:
+sudo last
+
+=== ДОПОЛНИТЕЛЬНЫЕ РЕКОМЕНДАЦИИ ===
+
+1. Регулярно обновляйте систему:
+   sudo apt-get update && sudo apt-get upgrade
+
+2. Используйте сильные пароли:
+   - Минимум 12 символов
+   - Буквы, цифры, спецсимволы
+   - Уникальные для каждого сервиса
+
+3. Включите двухфакторную аутентификацию (2FA)
+
+4. Регулярно проверяйте логи:
+   - /var/log/auth.log (SSH)
+   - /var/log/nginx/access.log (Nginx)
+   - /var/log/fail2ban.log (Fail2Ban)
+
+5. Делайте регулярные бэкапы:
+   - База данных
+   - Конфигурационные файлы
+   - SSL сертификаты
+
+6. Мониторьте использование ресурсов:
+   htop
+   df -h
+   free -m
+
+=== ПРОВЕРКА БЕЗОПАСНОСТИ ===
+
+Тест SSL сертификата:
+https://www.ssllabs.com/ssltest/
+
+Сканирование портов:
+nmap -sV localhost
+
+Проверка заголовков безопасности:
+curl -I https://yourdomain.com
+
+=== КОНТАКТЫ ДЛЯ АЛЕРТОВ ===
+
+Email: admin@gocart.kz
+Telegram: (настроить в Модуле 7)
+
+=== СТАТУС МОДУЛЯ ===
+
+✅ Модуль 2: Безопасность и Сеть - ГОТОВ К РЕАЛИЗАЦИИ
+   Все скрипты созданы и готовы к запуску

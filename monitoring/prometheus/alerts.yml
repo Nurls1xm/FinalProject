@@ -1,0 +1,181 @@
+groups:
+  # Системные алерты
+  - name: system_alerts
+    interval: 30s
+    rules:
+      # Высокая загрузка CPU
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          category: system
+        annotations:
+          summary: "Высокая загрузка CPU на {{ $labels.instance }}"
+          description: "CPU загружен на {{ $value | humanize }}% более 5 минут"
+
+      # Критическая загрузка CPU
+      - alert: CriticalCPUUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 95
+        for: 2m
+        labels:
+          severity: critical
+          category: system
+        annotations:
+          summary: "🔴 КРИТИЧНО: CPU перегружен на {{ $labels.instance }}"
+          description: "CPU загружен на {{ $value | humanize }}%"
+
+      # Высокое использование памяти
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          category: system
+        annotations:
+          summary: "Высокое использование памяти на {{ $labels.instance }}"
+          description: "Память использована на {{ $value | humanize }}%"
+
+      # Критическое использование памяти
+      - alert: CriticalMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+          category: system
+        annotations:
+          summary: "🔴 КРИТИЧНО: Память почти заполнена на {{ $labels.instance }}"
+          description: "Память использована на {{ $value | humanize }}%"
+
+      # Мало места на диске
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 15
+        for: 5m
+        labels:
+          severity: warning
+          category: system
+        annotations:
+          summary: "Мало места на диске {{ $labels.instance }}"
+          description: "Осталось {{ $value | humanize }}% свободного места"
+
+      # Критически мало места на диске
+      - alert: CriticalDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 5
+        for: 1m
+        labels:
+          severity: critical
+          category: system
+        annotations:
+          summary: "🔴 КРИТИЧНО: Диск почти заполнен на {{ $labels.instance }}"
+          description: "Осталось только {{ $value | humanize }}% свободного места"
+
+  # Алерты приложения
+  - name: application_alerts
+    interval: 30s
+    rules:
+      # Сервис недоступен
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: application
+        annotations:
+          summary: "🔴 Сервис {{ $labels.job }} недоступен"
+          description: "Сервис {{ $labels.job }} на {{ $labels.instance }} не отвечает более 1 минуты"
+
+      # Высокая частота ошибок
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+        annotations:
+          summary: "Высокая частота ошибок в {{ $labels.job }}"
+          description: "Частота ошибок 5xx: {{ $value | humanize }} req/s"
+
+      # Медленные запросы
+      - alert: SlowRequests
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+        annotations:
+          summary: "Медленные запросы в {{ $labels.job }}"
+          description: "95-й перцентиль времени ответа: {{ $value | humanize }}s"
+
+  # Алерты Docker контейнеров
+  - name: container_alerts
+    interval: 30s
+    rules:
+      # Контейнер перезапускается
+      - alert: ContainerRestarting
+        expr: rate(container_last_seen[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          category: container
+        annotations:
+          summary: "Контейнер {{ $labels.name }} часто перезапускается"
+          description: "Контейнер перезапускался {{ $value | humanize }} раз за последние 5 минут"
+
+      # Высокое использование CPU контейнером
+      - alert: ContainerHighCPU
+        expr: rate(container_cpu_usage_seconds_total[5m]) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          category: container
+        annotations:
+          summary: "Контейнер {{ $labels.name }} использует много CPU"
+          description: "CPU: {{ $value | humanize }}%"
+
+      # Высокое использование памяти контейнером
+      - alert: ContainerHighMemory
+        expr: (container_memory_usage_bytes / container_spec_memory_limit_bytes) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          category: container
+        annotations:
+          summary: "Контейнер {{ $labels.name }} использует много памяти"
+          description: "Память: {{ $value | humanize }}%"
+
+  # Алерты базы данных
+  - name: database_alerts
+    interval: 30s
+    rules:
+      # База данных недоступна
+      - alert: DatabaseDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: database
+        annotations:
+          summary: "🔴 PostgreSQL недоступен"
+          description: "База данных не отвечает более 1 минуты"
+
+      # Много активных подключений
+      - alert: TooManyConnections
+        expr: pg_stat_activity_count > 80
+        for: 5m
+        labels:
+          severity: warning
+          category: database
+        annotations:
+          summary: "Много активных подключений к БД"
+          description: "Активных подключений: {{ $value }}"
+
+      # Медленные запросы
+      - alert: SlowQueries
+        expr: rate(pg_stat_statements_mean_time_seconds[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+          category: database
+        annotations:
+          summary: "Медленные запросы в PostgreSQL"
+          description: "Среднее время запроса: {{ $value | humanize }}s"

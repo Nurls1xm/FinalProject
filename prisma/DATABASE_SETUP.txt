@@ -1,0 +1,232 @@
+=== DATABASE SETUP INSTRUCTIONS ===
+
+Модуль 3: Данные (БД) - 20 баллов
+
+=== ЧТО РЕАЛИЗОВАНО ===
+
+✓ PostgreSQL 15 база данных
+✓ Prisma ORM для работы с БД
+✓ Полная схема данных (Users, Products, Orders, Stores, etc.)
+✓ Seed данные для тестирования
+✓ Миграции базы данных
+✓ Удаленный доступ к БД
+✓ Авторизация и безопасность
+
+=== БЫСТРЫЙ СТАРТ ===
+
+1. Запуск PostgreSQL через Docker:
+   docker-compose up -d postgres
+
+2. Настройка базы данных:
+   ./scripts/db-setup.sh
+
+3. Открыть Prisma Studio (GUI):
+   npm run prisma:studio
+
+=== СТРУКТУРА БАЗЫ ДАННЫХ ===
+
+Таблицы:
+1. User - Пользователи
+2. Store - Магазины
+3. Product - Товары
+4. Order - Заказы
+5. OrderItem - Позиции заказа
+6. Rating - Отзывы и рейтинги
+7. Address - Адреса доставки
+8. Coupon - Купоны и скидки
+
+=== КОМАНДЫ PRISMA ===
+
+Генерация клиента:
+npm run prisma:generate
+
+Применение изменений к БД:
+npm run db:push
+
+Создание миграции:
+npm run prisma:migrate
+
+Заполнение данными:
+npm run prisma:seed
+
+Открыть Prisma Studio:
+npm run prisma:studio
+
+=== ПОДКЛЮЧЕНИЕ К БД ===
+
+Через Docker:
+Host: localhost
+Port: 5432
+Database: gocart_db
+User: gocart_user
+Password: gocart_password
+
+Connection String:
+postgresql://gocart_user:gocart_password@localhost:5432/gocart_db
+
+=== ПРЯМОЕ ПОДКЛЮЧЕНИЕ ===
+
+Через psql:
+docker exec -it gocart-postgres psql -U gocart_user -d gocart_db
+
+Через pgAdmin:
+1. Установите pgAdmin
+2. Создайте новое подключение
+3. Используйте данные выше
+
+=== SEED ДАННЫЕ ===
+
+Что создается:
+- 2 пользователя (Ерлан, Айгерім)
+- 1 магазин (Бақытты дүкен)
+- 5 товаров (различные категории)
+- 2 купона (NEW20, OFF10)
+- 1 адрес доставки
+
+Файл: prisma/seed.js
+
+=== МИГРАЦИИ ===
+
+Создание новой миграции:
+npx prisma migrate dev --name migration_name
+
+Применение миграций:
+npx prisma migrate deploy
+
+Сброс базы данных:
+npx prisma migrate reset
+
+=== РЕЗЕРВНОЕ КОПИРОВАНИЕ ===
+
+Создание бэкапа:
+docker exec gocart-postgres pg_dump -U gocart_user gocart_db > backup.sql
+
+Восстановление из бэкапа:
+docker exec -i gocart-postgres psql -U gocart_user -d gocart_db < backup.sql
+
+Автоматический бэкап:
+Настроен в scripts/security-setup.sh
+Расписание: Ежедневно в 2:00 AM
+Путь: /var/backups/gocart/
+
+=== УДАЛЕННЫЙ ДОСТУП ===
+
+Для доступа с другого компьютера:
+
+1. Откройте порт в firewall:
+   sudo ufw allow from REMOTE_IP to any port 5432
+
+2. Измените postgresql.conf:
+   listen_addresses = '*'
+
+3. Измените pg_hba.conf:
+   host all all REMOTE_IP/32 md5
+
+4. Перезапустите PostgreSQL:
+   docker-compose restart postgres
+
+⚠️  ВНИМАНИЕ: Открывайте доступ только для доверенных IP!
+
+=== БЕЗОПАСНОСТЬ БД ===
+
+Что настроено:
+✓ Сильный пароль (измените в production!)
+✓ Доступ только с localhost по умолчанию
+✓ Firewall правила (UFW)
+✓ Регулярные бэкапы
+✓ Логирование запросов
+
+Рекомендации:
+1. Измените пароль в production:
+   ALTER USER gocart_user WITH PASSWORD 'new_strong_password';
+
+2. Используйте SSL для удаленных подключений
+
+3. Ограничьте доступ по IP
+
+4. Регулярно обновляйте PostgreSQL
+
+5. Мониторьте логи:
+   docker logs gocart-postgres
+
+=== ОПТИМИЗАЦИЯ ===
+
+Индексы созданы для:
+- users.email
+- stores.username
+- products.store_id
+- orders.user_id
+- orders.store_id
+
+Проверка производительности:
+EXPLAIN ANALYZE SELECT * FROM products WHERE store_id = 'store_1';
+
+=== МОНИТОРИНГ БД ===
+
+Проверка подключений:
+SELECT * FROM pg_stat_activity;
+
+Размер базы данных:
+SELECT pg_size_pretty(pg_database_size('gocart_db'));
+
+Размер таблиц:
+SELECT 
+  schemaname,
+  tablename,
+  pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) AS size
+FROM pg_tables
+WHERE schemaname = 'public'
+ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC;
+
+=== TROUBLESHOOTING ===
+
+Проблема: Не могу подключиться к БД
+Решение:
+1. Проверьте, что контейнер запущен:
+   docker ps | grep postgres
+2. Проверьте логи:
+   docker logs gocart-postgres
+3. Проверьте DATABASE_URL в .env
+
+Проблема: Ошибка миграции
+Решение:
+1. Сбросьте БД:
+   npx prisma migrate reset
+2. Примените миграции заново:
+   npm run db:push
+
+Проблема: Prisma Client не найден
+Решение:
+npm run prisma:generate
+
+=== ПОЛЕЗНЫЕ SQL ЗАПРОСЫ ===
+
+Все пользователи:
+SELECT * FROM "User";
+
+Все товары с магазинами:
+SELECT p.*, s.name as store_name 
+FROM "Product" p 
+JOIN "Store" s ON p."storeId" = s.id;
+
+Статистика заказов:
+SELECT 
+  COUNT(*) as total_orders,
+  SUM(total) as total_revenue,
+  AVG(total) as avg_order_value
+FROM "Order";
+
+Топ товаров:
+SELECT 
+  p.name,
+  COUNT(oi."productId") as order_count
+FROM "Product" p
+JOIN "OrderItem" oi ON p.id = oi."productId"
+GROUP BY p.id, p.name
+ORDER BY order_count DESC
+LIMIT 10;
+
+=== СТАТУС МОДУЛЯ ===
+
+✅ Модуль 3: Данные (БД) - ГОТОВ К ИСПОЛЬЗОВАНИЮ
+   База данных настроена и готова к работе

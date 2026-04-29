@@ -1,0 +1,301 @@
+=== MONITORING SETUP GUIDE ===
+
+Модуль 7: Наблюдаемость (11 баллов)
+Интеграция с WinMetricsBot
+
+=== ЧТО РЕАЛИЗОВАНО ===
+
+✓ Prometheus - сбор метрик
+✓ Node Exporter - системные метрики
+✓ cAdvisor - Docker метрики
+✓ Grafana - визуализация
+✓ AlertManager - управление алертами
+✓ Telegram Bot - уведомления
+
+=== БЫСТРЫЙ СТАРТ ===
+
+1. Создайте Telegram бота:
+   - Откройте @BotFather в Telegram
+   - Отправьте /newbot
+   - Следуйте инструкциям
+   - Скопируйте токен
+
+2. Получите Chat ID:
+   - Откройте @userinfobot в Telegram
+   - Отправьте /start
+   - Скопируйте ваш ID
+
+3. Добавьте в .env файл:
+   TELEGRAM_BOT_TOKEN=your_bot_token
+   TELEGRAM_CHAT_ID=your_chat_id
+
+4. Запустите мониторинг:
+   cd monitoring
+   ./start-monitoring.sh
+
+=== ДОСТУП К СЕРВИСАМ ===
+
+Prometheus:
+URL: http://localhost:9090
+Описание: Сбор и хранение метрик
+
+Grafana:
+URL: http://localhost:3001
+Login: admin
+Password: admin2747
+Описание: Визуализация метрик
+
+AlertManager:
+URL: http://localhost:9093
+Описание: Управление алертами
+
+Node Exporter:
+URL: http://localhost:9100/metrics
+Описание: Системные метрики (CPU, RAM, Disk)
+
+cAdvisor:
+URL: http://localhost:8080
+Описание: Docker контейнеры метрики
+
+=== TELEGRAM BOT КОМАНДЫ ===
+
+/start - Начало работы
+/status - Статус всех сервисов
+/metrics - Текущие метрики (CPU, RAM, Disk)
+/cpu - Загрузка процессора
+/memory - Использование памяти
+/disk - Свободное место на диске
+/containers - Статус Docker контейнеров
+/alerts - Активные алерты
+/help - Помощь
+
+=== АВТОМАТИЧЕСКИЕ АЛЕРТЫ ===
+
+Система автоматически отправляет уведомления в Telegram при:
+
+Критические (немедленно):
+- CPU > 95% (более 2 минут)
+- Memory > 95% (более 2 минут)
+- Disk < 5% (более 1 минуты)
+- Сервис недоступен (более 1 минуты)
+- База данных недоступна
+
+Предупреждения (с задержкой):
+- CPU > 80% (более 5 минут)
+- Memory > 85% (более 5 минут)
+- Disk < 15% (более 5 минут)
+- Высокая частота ошибок
+- Медленные запросы
+- Контейнер перезапускается
+
+=== МЕТРИКИ ===
+
+Системные:
+- CPU usage (загрузка процессора)
+- Memory usage (использование памяти)
+- Disk usage (использование диска)
+- Network traffic (сетевой трафик)
+- System load (нагрузка системы)
+
+Приложение:
+- HTTP request rate (частота запросов)
+- Response time (время ответа)
+- Error rate (частота ошибок)
+- Active users (активные пользователи)
+
+Docker:
+- Container CPU (CPU контейнеров)
+- Container Memory (память контейнеров)
+- Container restarts (перезапуски)
+- Container status (статус)
+
+База данных:
+- Active connections (активные подключения)
+- Query time (время запросов)
+- Database size (размер БД)
+- Slow queries (медленные запросы)
+
+=== GRAFANA DASHBOARDS ===
+
+После входа в Grafana создайте дашборды:
+
+1. System Overview:
+   - CPU, Memory, Disk
+   - Network traffic
+   - System load
+
+2. Application Metrics:
+   - Request rate
+   - Response time
+   - Error rate
+   - Active users
+
+3. Docker Containers:
+   - Container status
+   - Resource usage
+   - Restarts
+
+4. Database Performance:
+   - Connections
+   - Query time
+   - Database size
+
+Или импортируйте готовые:
+- Node Exporter Full: ID 1860
+- Docker Monitoring: ID 893
+- PostgreSQL: ID 9628
+
+=== PROMETHEUS QUERIES ===
+
+CPU Usage:
+100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)
+
+Memory Usage:
+(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100
+
+Disk Free:
+(node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100
+
+Container CPU:
+rate(container_cpu_usage_seconds_total[5m]) * 100
+
+Container Memory:
+(container_memory_usage_bytes / container_spec_memory_limit_bytes) * 100
+
+=== ALERTMANAGER КОНФИГУРАЦИЯ ===
+
+Файл: monitoring/alertmanager/alertmanager.yml
+
+Маршрутизация:
+- Critical → немедленно, повтор каждые 5 минут
+- Warning → задержка 30с, повтор каждый час
+- Info → задержка 5м, повтор раз в день
+
+Получатели:
+- Telegram (основной)
+- Email (опционально)
+
+=== TROUBLESHOOTING ===
+
+Проблема: Telegram бот не отвечает
+Решение:
+1. Проверьте токен и Chat ID в .env
+2. Проверьте логи: docker logs gocart-telegram-bot
+3. Убедитесь что бот запущен: docker ps | grep telegram
+
+Проблема: Нет метрик в Prometheus
+Решение:
+1. Проверьте targets: http://localhost:9090/targets
+2. Все должны быть UP
+3. Проверьте логи: docker logs gocart-prometheus
+
+Проблема: Grafana не показывает данные
+Решение:
+1. Добавьте Prometheus как Data Source
+2. URL: http://prometheus:9090
+3. Сохраните и протестируйте
+
+Проблема: Алерты не приходят
+Решение:
+1. Проверьте AlertManager: http://localhost:9093
+2. Проверьте правила: http://localhost:9090/alerts
+3. Проверьте логи: docker logs gocart-alertmanager
+
+=== ПОЛЕЗНЫЕ КОМАНДЫ ===
+
+Запуск:
+cd monitoring
+./start-monitoring.sh
+
+Остановка:
+docker-compose -f docker-compose.monitoring.yml down
+
+Перезапуск:
+docker-compose -f docker-compose.monitoring.yml restart
+
+Логи всех сервисов:
+docker-compose -f docker-compose.monitoring.yml logs -f
+
+Логи конкретного сервиса:
+docker logs gocart-prometheus
+docker logs gocart-grafana
+docker logs gocart-telegram-bot
+
+Статус:
+docker-compose -f docker-compose.monitoring.yml ps
+
+Проверка метрик:
+curl http://localhost:9100/metrics
+
+=== ИНТЕГРАЦИЯ С ОСНОВНЫМ ПРОЕКТОМ ===
+
+Для полной интеграции добавьте в docker-compose.yml:
+
+networks:
+  - monitoring
+
+И подключите к сети monitoring.
+
+=== БЕЗОПАСНОСТЬ ===
+
+Рекомендации:
+1. Измените пароль Grafana (admin/admin2747)
+2. Не публикуйте Telegram токен в Git
+3. Используйте HTTPS для Grafana
+4. Ограничьте доступ к портам через firewall
+5. Регулярно обновляйте образы
+
+=== МАСШТАБИРОВАНИЕ ===
+
+Для production:
+1. Используйте remote storage для Prometheus
+2. Настройте HA для AlertManager
+3. Используйте Grafana Cloud
+4. Добавьте больше exporters
+5. Настройте retention policy
+
+=== ДОПОЛНИТЕЛЬНЫЕ EXPORTERS ===
+
+PostgreSQL Exporter:
+docker run -d -p 9187:9187 \
+  -e DATA_SOURCE_NAME="postgresql://user:password@postgres:5432/db?sslmode=disable" \
+  prometheuscommunity/postgres-exporter
+
+Nginx Exporter:
+docker run -d -p 9113:9113 \
+  nginx/nginx-prometheus-exporter:latest \
+  -nginx.scrape-uri=http://nginx:80/stub_status
+
+Redis Exporter:
+docker run -d -p 9121:9121 \
+  oliver006/redis_exporter:latest \
+  --redis.addr=redis://redis:6379
+
+=== СТАТУС МОДУЛЯ ===
+
+✅ Модуль 7: Наблюдаемость - ЗАВЕРШЕН (11 баллов)
+
+Реализовано:
+✓ Prometheus для сбора метрик
+✓ Node Exporter для системных метрик
+✓ Grafana для визуализации
+✓ AlertManager для управления алертами
+✓ Telegram Bot для уведомлений
+✓ Автоматические алерты
+✓ Docker Compose конфигурация
+
+=== СЛЕДУЮЩИЕ ШАГИ ===
+
+1. Создайте Telegram бота
+2. Запустите мониторинг
+3. Настройте дашборды в Grafana
+4. Протестируйте алерты
+5. Интегрируйте с основным приложением
+
+=== КОНТАКТЫ ===
+
+При проблемах проверьте:
+- Логи контейнеров
+- Prometheus targets
+- AlertManager status
+- Telegram bot logs

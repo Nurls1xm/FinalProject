@@ -1,0 +1,96 @@
+=== DOCKER SETUP INSTRUCTIONS ===
+
+Модуль 5: Контейнеризация (9 баллов)
+
+=== ЧТО СОЗДАНО ===
+
+1. Dockerfile - Multi-stage build для оптимизации
+2. docker-compose.yml - Оркестрация всех сервисов
+3. .dockerignore - Исключение ненужных файлов
+4. nginx/nginx.conf - Reverse proxy конфигурация
+5. postgres/init.sql - Инициализация БД
+
+=== СТРУКТУРА СЕРВИСОВ ===
+
+1. app (Next.js) - порт 3000
+2. postgres (PostgreSQL 15) - порт 5432
+3. nginx (Reverse Proxy) - порты 80, 443
+4. redis (Cache) - порт 6379
+
+=== КОМАНДЫ ДЛЯ ЗАПУСКА ===
+
+# 1. Сборка образов
+docker-compose build
+
+# 2. Запуск всех сервисов
+docker-compose up -d
+
+# 3. Просмотр логов
+docker-compose logs -f
+
+# 4. Просмотр логов конкретного сервиса
+docker-compose logs -f app
+
+# 5. Остановка сервисов
+docker-compose down
+
+# 6. Остановка с удалением volumes
+docker-compose down -v
+
+# 7. Перезапуск сервиса
+docker-compose restart app
+
+# 8. Проверка статуса
+docker-compose ps
+
+=== ПРОВЕРКА РАБОТЫ ===
+
+1. Приложение: http://localhost
+2. Прямой доступ к Next.js: http://localhost:3000
+3. PostgreSQL: localhost:5432
+4. Redis: localhost:6379
+
+=== ДОСТУП К БД ===
+
+Host: localhost
+Port: 5432
+Database: gocart_db
+User: gocart_user
+Password: gocart_password
+
+=== ПОЛЕЗНЫЕ КОМАНДЫ ===
+
+# Зайти в контейнер
+docker exec -it gocart-app sh
+
+# Зайти в PostgreSQL
+docker exec -it gocart-postgres psql -U gocart_user -d gocart_db
+
+# Просмотр использования ресурсов
+docker stats
+
+# Очистка неиспользуемых образов
+docker system prune -a
+
+=== БЕЗОПАСНОСТЬ ===
+
+✓ Non-root пользователь в контейнере
+✓ Multi-stage build (меньший размер)
+✓ Health checks для БД
+✓ Security headers в Nginx
+✓ Rate limiting
+✓ Изолированная сеть
+
+=== СЛЕДУЮЩИЕ ШАГИ ===
+
+1. Настроить переменные окружения (.env)
+2. Добавить SSL сертификаты для HTTPS
+3. Настроить Prisma для работы с PostgreSQL
+4. Добавить мониторинг (Prometheus/Grafana)
+
+=== ПРИМЕЧАНИЯ ===
+
+- Для разработки используйте: npm run dev
+- Для production используйте: docker-compose up
+- Volumes сохраняют данные БД между перезапусками
+- Логи доступны через docker-compose logs
