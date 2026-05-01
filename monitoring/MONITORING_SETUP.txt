@@ -49,6 +49,12 @@ AlertManager:
 URL: http://localhost:9093
 Описание: Управление алертами
 
+n8n:
+URL: http://localhost:5678
+Login: admin
+Password: admin2747
+Описание: Workflow автоматизация
+
 Node Exporter:
 URL: http://localhost:9100/metrics
 Описание: Системные метрики (CPU, RAM, Disk)
@@ -57,8 +63,13 @@ cAdvisor:
 URL: http://localhost:8080
 Описание: Docker контейнеры метрики
 
+GoCart App Metrics:
+URL: http://localhost:3000/api/metrics
+Описание: Метрики приложения (заказы, пользователи, ошибки)
+
 === TELEGRAM BOT КОМАНДЫ ===
 
+📊 Системные метрики:
 /start - Начало работы
 /status - Статус всех сервисов
 /metrics - Текущие метрики (CPU, RAM, Disk)
@@ -67,6 +78,15 @@ URL: http://localhost:8080
 /disk - Свободное место на диске
 /containers - Статус Docker контейнеров
 /alerts - Активные алерты
+
+🌐 Метрики сайта:
+/website - Общая статистика сайта
+/orders - Статистика заказов
+/revenue - Выручка
+/errors - Ошибки приложения
+/users - Активные пользователи
+/pages - Просмотры страниц
+
 /help - Помощь
 
 === АВТОМАТИЧЕСКИЕ АЛЕРТЫ ===
@@ -102,6 +122,9 @@ URL: http://localhost:8080
 - Response time (время ответа)
 - Error rate (частота ошибок)
 - Active users (активные пользователи)
+- Page views (просмотры страниц)
+- Orders (заказы: всего, в обработке, завершено)
+- Revenue (выручка в тенге)
 
 Docker:
 - Container CPU (CPU контейнеров)
@@ -280,9 +303,101 @@ docker run -d -p 9121:9121 \
 ✓ Node Exporter для системных метрик
 ✓ Grafana для визуализации
 ✓ AlertManager для управления алертами
-✓ Telegram Bot для уведомлений
+✓ Telegram Bot для уведомлений (системные + сайт)
 ✓ Автоматические алерты
 ✓ Docker Compose конфигурация
+
+✅ Модуль 8: Интеллектуальный слой - В ПРОЦЕССЕ (9 баллов)
+
+Реализовано:
+✓ AI Chat API с OpenAI GPT-3.5-turbo
+✓ Health Check API для мониторинга
+✓ Metrics API в Prometheus формате
+✓ n8n для workflow автоматизации
+✓ GitHub репозиторий мониторинг
+✓ Telegram уведомления о GitHub событиях
+✓ Интеграция метрик сайта в Telegram бота
+
+=== N8N WORKFLOW АВТОМАТИЗАЦИЯ ===
+
+n8n - платформа для создания автоматических workflow.
+
+Доступ:
+URL: http://localhost:5678
+Login: admin
+Password: admin2747
+
+Реализованные workflow:
+1. GitHub Repository Monitor
+   - Уведомления о новых Pull Request
+   - Уведомления о Push в main ветку
+   - Автоматическая проверка репозитория каждые 6 часов
+   - Статистика issues, stars, forks
+
+Настройка:
+1. Импортировать workflow из monitoring/n8n/github-monitor-workflow.json
+2. Настроить Telegram credentials
+3. Настроить GitHub Token credentials
+4. Добавить webhook в GitHub репозиторий
+5. Активировать workflow
+
+Подробная инструкция: monitoring/n8n/N8N_SETUP.txt
+
+=== GITHUB МОНИТОРИНГ ===
+
+Автоматические уведомления в Telegram:
+
+✅ Pull Request:
+- Название и автор
+- Количество изменений (добавлено/удалено строк)
+- Количество измененных файлов
+- Ссылка на PR
+
+✅ Push в main:
+- Автор коммита
+- Сообщение коммита
+- Измененные файлы
+- Ссылка на коммит
+
+✅ Периодическая проверка (каждые 6 часов):
+- Количество открытых issues
+- Статистика (звезды, форки, наблюдатели)
+- Дата последнего обновления
+
+Настройка GitHub Webhook:
+1. Перейти: https://github.com/Nurls1xm/FinalProject/settings/hooks
+2. Add webhook
+3. Payload URL: http://your-server:5678/webhook/github-webhook
+4. Content type: application/json
+5. Events: Pull requests, Pushes, Issues
+
+=== AI ИНТЕГРАЦИЯ ===
+
+API Endpoints:
+
+1. /api/ai/chat - AI ассистент для поддержки клиентов
+   POST запрос с JSON: {"message": "ваш вопрос"}
+   Ответ на казахском языке
+   Использует OpenAI GPT-3.5-turbo
+
+2. /api/health - Health check приложения
+   GET запрос
+   Возвращает: статус, uptime, память, база данных
+
+3. /api/metrics - Метрики приложения
+   GET запрос
+   Форматы: Prometheus (default) или JSON (?format=json)
+   Метрики: запросы, пользователи, заказы, выручка, ошибки
+
+Настройка:
+1. Получить OpenAI API ключ: https://platform.openai.com/api-keys
+2. Добавить в .env: OPENAI_API_KEY=your_key
+3. Перезапустить приложение
+
+Использование AI Chat:
+curl -X POST http://localhost:3000/api/ai/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Қалай тапсырыс беруге болады?"}'
 
 === СЛЕДУЮЩИЕ ШАГИ ===
 

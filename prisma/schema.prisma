@@ -1,27 +1,71 @@
 generator client {
-    provider        = "prisma-client-js"
-    previewFeatures = ["driverAdapters"]
+    provider = "prisma-client-js"
 }
 
 datasource db {
-    provider  = "postgresql"
-    url       = env("DATABASE_URL")
-    directUrl = env("DIRECT_URL")
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
 }
 
-// Required for creating a User: id, name, email, image, cart (optional JSON string)
+// User model для NextAuth
 model User {
-    id    String @id
-    name  String
-    email String
-    image String
-    cart  Json   @default("{}")
+    id                  String    @id @default(cuid())
+    name                String?
+    email               String    @unique
+    emailVerified       DateTime?
+    image               String?
+    password            String?   // Хешированный пароль
+    cart                Json      @default("{}")
+    emailNotifications  Boolean   @default(true) // Настройка email уведомлений
+    usedCoupons         String[]  @default([])   // Массив использованных купонов
+    createdAt           DateTime  @default(now())
+    updatedAt           DateTime  @updatedAt
 
     // Relations
+    accounts    Account[]
+    sessions    Session[]
     ratings     Rating[]
-    Address     Address[]
+    addresses   Address[]
     store       Store?
     buyerOrders Order[]   @relation("BuyerRelation")
+}
+
+// NextAuth Account model
+model Account {
+    id                String  @id @default(cuid())
+    userId            String
+    type              String
+    provider          String
+    providerAccountId String
+    refresh_token     String? @db.Text
+    access_token      String? @db.Text
+    expires_at        Int?
+    token_type        String?
+    scope             String?
+    id_token          String? @db.Text
+    session_state     String?
+
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@unique([provider, providerAccountId])
+}
+
+// NextAuth Session model
+model Session {
+    id           String   @id @default(cuid())
+    sessionToken String   @unique
+    userId       String
+    expires      DateTime
+    user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// NextAuth VerificationToken model
+model VerificationToken {
+    identifier String
+    token      String   @unique
+    expires    DateTime
+
+    @@unique([identifier, token])
 }
 
 // Required for creating a Product: name, description, mrp, price, images, category, storeId
@@ -66,6 +110,7 @@ model Order {
     addressId     String
     isPaid        Boolean       @default(false)
     paymentMethod PaymentMethod
+    comment       String?       // Комментарий покупателя
     createdAt     DateTime      @default(now())
     updatedAt     DateTime      @updatedAt
     isCouponUsed  Boolean       @default(false)

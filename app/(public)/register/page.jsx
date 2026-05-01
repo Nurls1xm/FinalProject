@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import toast from 'react-hot-toast'
 
 export default function Register() {
     const router = useRouter()
@@ -11,6 +12,7 @@ export default function Register() {
         password: '',
         confirmPassword: ''
     })
+    const [isLoading, setIsLoading] = useState(false)
 
     const handleChange = (e) => {
         setFormData({
@@ -19,14 +21,47 @@ export default function Register() {
         })
     }
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault()
+        
         if (formData.password !== formData.confirmPassword) {
-            alert('Құпия сөздер сәйкес келмейді!')
+            toast.error('Құпия сөздер сәйкес келмейді!')
             return
         }
-        // Здесь будет логика регистрации
-        console.log('Register:', formData)
+
+        setIsLoading(true)
+
+        try {
+            const response = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    name: formData.name,
+                    email: formData.email,
+                    password: formData.password,
+                }),
+            })
+
+            const data = await response.json()
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Тіркелу кезінде қате пайда болды')
+            }
+
+            toast.success('Тіркелу сәтті өтті! Енді кіре аласыз')
+            
+            // Перенаправление на страницу входа
+            setTimeout(() => {
+                router.push('/login')
+            }, 1500)
+        } catch (error) {
+            console.error('Ошибка регистрации:', error)
+            toast.error(error.message)
+        } finally {
+            setIsLoading(false)
+        }
     }
 
     return (
@@ -138,9 +173,10 @@ export default function Register() {
                         {/* Submit Button */}
                         <button
                             type="submit"
-                            className="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-medium py-3 rounded-full transition duration-200 hover:scale-[1.02] active:scale-95"
+                            disabled={isLoading}
+                            className="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-medium py-3 rounded-full transition duration-200 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                            Тіркелу
+                            {isLoading ? 'Тіркелуде...' : 'Тіркелу'}
                         </button>
                     </form>
 

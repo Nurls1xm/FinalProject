@@ -108,11 +108,33 @@ services:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
       - PROMETHEUS_URL=http://prometheus:9090
+      - GOCART_APP_URL=http://app:3000
     networks:
       - monitoring
     depends_on:
       - prometheus
       - alertmanager
+
+  # n8n - автоматизация и workflow
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: gocart-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=admin2747
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://n8n:5678/
+      - GENERIC_TIMEZONE=Asia/Almaty
+    volumes:
+      - n8n-data:/home/node/.n8n
+    networks:
+      - monitoring
 
 networks:
   monitoring:
@@ -124,4 +146,6 @@ volumes:
   grafana-data:
     driver: local
   alertmanager-data:
+    driver: local
+  n8n-data:
     driver: local

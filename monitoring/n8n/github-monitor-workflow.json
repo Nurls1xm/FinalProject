@@ -1,0 +1,283 @@
+{
+  "name": "GoCart GitHub Repository Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "github-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "GitHub Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "gocart-github-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json[\"action\"]}}",
+              "operation": "equals",
+              "value2": "opened"
+            }
+          ]
+        }
+      },
+      "id": "check-pr-opened",
+      "name": "Check if PR Opened",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json[\"ref\"]}}",
+              "operation": "contains",
+              "value2": "main"
+            }
+          ]
+        }
+      },
+      "id": "check-push-main",
+      "name": "Check if Push to Main",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 500]
+    },
+    {
+      "parameters": {
+        "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+        "text": "🔔 *Новый Pull Request*\n\n📝 *Название:* {{$json[\"pull_request\"][\"title\"]}}\n👤 *Автор:* {{$json[\"pull_request\"][\"user\"][\"login\"]}}\n🔗 *Ссылка:* {{$json[\"pull_request\"][\"html_url\"]}}\n\n📊 *Изменения:*\n• Добавлено: {{$json[\"pull_request\"][\"additions\"]}} строк\n• Удалено: {{$json[\"pull_request\"][\"deletions\"]}} строк\n• Файлов: {{$json[\"pull_request\"][\"changed_files\"]}}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "telegram-pr-notification",
+      "name": "Send PR Notification",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [650, 200],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+        "text": "🚀 *Push в main ветку*\n\n👤 *Автор:* {{$json[\"pusher\"][\"name\"]}}\n📝 *Коммит:* {{$json[\"head_commit\"][\"message\"]}}\n🔗 *Ссылка:* {{$json[\"head_commit\"][\"url\"]}}\n\n📊 *Изменения:*\n• Добавлено: {{$json[\"head_commit\"][\"added\"].length}} файлов\n• Изменено: {{$json[\"head_commit\"][\"modified\"].length}} файлов\n• Удалено: {{$json[\"head_commit\"][\"removed\"].length}} файлов",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "telegram-push-notification",
+      "name": "Send Push Notification",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [650, 500],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"status\": \"received\", \"event\": \"{{$json[\\\"action\\\"]}}\"}",
+        "options": {}
+      },
+      "id": "webhook-response",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/Nurls1xm/FinalProject",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "github-api-check",
+      "name": "Check GitHub Repo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [250, 700],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "2",
+          "name": "GitHub Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [50, 700]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json[\"open_issues_count\"]}}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "check-issues",
+      "name": "Check for Issues",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 700]
+    },
+    {
+      "parameters": {
+        "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+        "text": "⚠️ *Проверка репозитория GoCart*\n\n📦 *Репозиторий:* FinalProject\n🔓 *Открытых issues:* {{$json[\"open_issues_count\"]}}\n⭐ *Звезд:* {{$json[\"stargazers_count\"]}}\n👀 *Наблюдателей:* {{$json[\"watchers_count\"]}}\n🍴 *Форков:* {{$json[\"forks_count\"]}}\n\n📅 *Последнее обновление:* {{$json[\"updated_at\"]}}\n🔗 *Ссылка:* {{$json[\"html_url\"]}}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "telegram-repo-status",
+      "name": "Send Repo Status",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [650, 700],
+      "credentials": {
+        "telegramApi": {
+          "id": "1",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "GitHub Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check if PR Opened",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check if Push to Main",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if PR Opened": {
+      "main": [
+        [
+          {
+            "node": "Send PR Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Push to Main": {
+      "main": [
+        [
+          {
+            "node": "Send Push Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send PR Notification": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Push Notification": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Check GitHub Repo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check GitHub Repo": {
+      "main": [
+        [
+          {
+            "node": "Check for Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for Issues": {
+      "main": [
+        [
+          {
+            "node": "Send Repo Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-04-29T00:00:00.000Z",
+  "versionId": "1"
+}

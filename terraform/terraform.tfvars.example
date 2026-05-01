@@ -1,0 +1,12 @@
+# PostgreSQL Configuration
+postgres_user     = "gocart_user"
+postgres_password = "gocart_password"
+postgres_db       = "gocart_db"
+
+# NextAuth Configuration
+nextauth_url    = "http://localhost:3000"
+nextauth_secret = "your-secret-key-here"
+
+# Telegram Bot Configuration
+telegram_bot_token = "your-telegram-bot-token"
+telegram_chat_id   = "your-telegram-chat-id"

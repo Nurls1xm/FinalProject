@@ -1,0 +1,179 @@
+---
+- name: Setup GoCart Server
+  hosts: all
+  become: yes
+  
+  vars:
+    gocart_dir: "/opt/gocart"
+    docker_compose_version: "2.20.0"
+  
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      tags: [system]
+    
+    - name: Install required packages
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - git
+          - ufw
+          - fail2ban
+        state: present
+      tags: [system]
+    
+    - name: Add Docker GPG key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+      tags: [docker]
+    
+    - name: Add Docker repository
+      apt_repository:
+        repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+      tags: [docker]
+    
+    - name: Install Docker
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+        state: present
+      tags: [docker]
+    
+    - name: Install Docker Compose
+      get_url:
+        url: "https://github.com/docker/compose/releases/download/v{{ docker_compose_version }}/docker-compose-{{ ansible_system }}-{{ ansible_architecture }}"
+        dest: /usr/local/bin/docker-compose
+        mode: '0755'
+      tags: [docker]
+    
+    - name: Start and enable Docker
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+      tags: [docker]
+    
+    - name: Add user to docker group
+      user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: yes
+      tags: [docker]
+    
+    - name: Create GoCart directory
+      file:
+        path: "{{ gocart_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+      tags: [app]
+    
+    - name: Clone GoCart repository
+      git:
+        repo: "{{ gocart_repo_url }}"
+        dest: "{{ gocart_dir }}"
+        version: main
+        force: yes
+      when: gocart_repo_url is defined
+      tags: [app]
+    
+    - name: Copy environment file
+      template:
+        src: templates/env.j2
+        dest: "{{ gocart_dir }}/.env"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0600'
+      tags: [app]
+    
+    - name: Setup UFW Firewall
+      block:
+        - name: Allow SSH
+          ufw:
+            rule: allow
+            port: '22'
+            proto: tcp
+        
+        - name: Allow HTTP
+          ufw:
+            rule: allow
+            port: '80'
+            proto: tcp
+        
+        - name: Allow HTTPS
+          ufw:
+            rule: allow
+            port: '443'
+            proto: tcp
+        
+        - name: Enable UFW
+          ufw:
+            state: enabled
+            policy: deny
+      tags: [security, firewall]
+    
+    - name: Configure Fail2Ban
+      block:
+        - name: Copy Fail2Ban jail config
+          copy:
+            src: files/jail.local
+            dest: /etc/fail2ban/jail.local
+            owner: root
+            group: root
+            mode: '0644'
+        
+        - name: Start and enable Fail2Ban
+          systemd:
+            name: fail2ban
+            state: restarted
+            enabled: yes
+      tags: [security, fail2ban]
+    
+    - name: Build Docker images
+      command: docker-compose build
+      args:
+        chdir: "{{ gocart_dir }}"
+      tags: [deploy]
+    
+    - name: Start Docker containers
+      command: docker-compose up -d
+      args:
+        chdir: "{{ gocart_dir }}"
+      tags: [deploy]
+    
+    - name: Wait for application to start
+      wait_for:
+        host: localhost
+        port: 3000
+        delay: 10
+        timeout: 60
+      tags: [deploy]
+    
+    - name: Setup automatic backups
+      cron:
+        name: "GoCart database backup"
+        minute: "0"
+        hour: "2"
+        job: "{{ gocart_dir }}/scripts/auto-backup.sh"
+        user: "{{ ansible_user }}"
+      tags: [backup]
+    
+    - name: Display deployment info
+      debug:
+        msg:
+          - "GoCart deployed successfully!"
+          - "Application: http://{{ ansible_default_ipv4.address }}:3000"
+          - "Grafana: http://{{ ansible_default_ipv4.address }}:3001"
+          - "Prometheus: http://{{ ansible_default_ipv4.address }}:9090"
+      tags: [deploy]

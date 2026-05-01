@@ -1,150 +1,126 @@
 groups:
-  # Системные алерты
-  - name: system_alerts
+  # ============================================
+  # АЛЕРТЫ ДЛЯ САЙТА - ТОЛЬКО КРИТИЧНОЕ
+  # ============================================
+  
+  - name: website_availability
     interval: 30s
     rules:
-      # Высокая загрузка CPU
-      - alert: HighCPUUsage
-        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
-        for: 5m
-        labels:
-          severity: warning
-          category: system
-        annotations:
-          summary: "Высокая загрузка CPU на {{ $labels.instance }}"
-          description: "CPU загружен на {{ $value | humanize }}% более 5 минут"
-
-      # Критическая загрузка CPU
-      - alert: CriticalCPUUsage
-        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 95
+      # Сайт недоступен
+      - alert: WebsiteDown
+        expr: up{job="app"} == 0
         for: 2m
         labels:
           severity: critical
-          category: system
+          category: availability
         annotations:
-          summary: "🔴 КРИТИЧНО: CPU перегружен на {{ $labels.instance }}"
-          description: "CPU загружен на {{ $value | humanize }}%"
+          summary: "🚨 САЙТ НЕ РАБОТАЕТ"
+          description: "GoCart сайт недоступен более 2 минут"
 
-      # Высокое использование памяти
-      - alert: HighMemoryUsage
-        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
-        for: 5m
-        labels:
-          severity: warning
-          category: system
-        annotations:
-          summary: "Высокое использование памяти на {{ $labels.instance }}"
-          description: "Память использована на {{ $value | humanize }}%"
-
-      # Критическое использование памяти
-      - alert: CriticalMemoryUsage
-        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 95
+      # Nginx недоступен
+      - alert: NginxDown
+        expr: up{job="nginx"} == 0
         for: 2m
         labels:
           severity: critical
-          category: system
+          category: availability
         annotations:
-          summary: "🔴 КРИТИЧНО: Память почти заполнена на {{ $labels.instance }}"
-          description: "Память использована на {{ $value | humanize }}%"
+          summary: "🚨 NGINX НЕ РАБОТАЕТ"
+          description: "Nginx веб-сервер недоступен более 2 минут"
 
-      # Мало места на диске
-      - alert: LowDiskSpace
-        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 15
+      # Prometheus недоступен (самопроверка)
+      - alert: PrometheusDown
+        expr: up{job="prometheus"} == 0
         for: 5m
         labels:
           severity: warning
-          category: system
+          category: monitoring
         annotations:
-          summary: "Мало места на диске {{ $labels.instance }}"
-          description: "Осталось {{ $value | humanize }}% свободного места"
+          summary: "⚠️ Prometheus недоступен"
+          description: "Система мониторинга не работает"
 
-      # Критически мало места на диске
-      - alert: CriticalDiskSpace
-        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 5
-        for: 1m
-        labels:
-          severity: critical
-          category: system
-        annotations:
-          summary: "🔴 КРИТИЧНО: Диск почти заполнен на {{ $labels.instance }}"
-          description: "Осталось только {{ $value | humanize }}% свободного места"
-
-  # Алерты приложения
-  - name: application_alerts
+  - name: website_errors
     interval: 30s
     rules:
-      # Сервис недоступен
-      - alert: ServiceDown
-        expr: up == 0
-        for: 1m
+      # Высокий процент ошибок 5xx
+      - alert: HighServerErrors
+        expr: rate(nginx_http_requests_total{status=~"5.."}[5m]) > 10
+        for: 3m
         labels:
           severity: critical
-          category: application
+          category: errors
         annotations:
-          summary: "🔴 Сервис {{ $labels.job }} недоступен"
-          description: "Сервис {{ $labels.job }} на {{ $labels.instance }} не отвечает более 1 минуты"
+          summary: "🚨 МНОГО ОШИБОК 5xx"
+          description: "Сайт возвращает более 10 ошибок 5xx в минуту"
+          value: "{{ $value | humanize }} ошибок/мин"
 
-      # Высокая частота ошибок
-      - alert: HighErrorRate
-        expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.05
+      # Ошибки 4xx (клиентские)
+      - alert: HighClientErrors
+        expr: rate(nginx_http_requests_total{status=~"4.."}[5m]) > 50
         for: 5m
         labels:
           severity: warning
-          category: application
+          category: errors
         annotations:
-          summary: "Высокая частота ошибок в {{ $labels.job }}"
-          description: "Частота ошибок 5xx: {{ $value | humanize }} req/s"
+          summary: "⚠️ Много ошибок 4xx"
+          description: "Сайт возвращает более 50 ошибок 4xx в минуту"
+          value: "{{ $value | humanize }} ошибок/мин"
 
+  - name: website_performance
+    interval: 30s
+    rules:
       # Медленные запросы
       - alert: SlowRequests
-        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 2
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 3
         for: 5m
         labels:
           severity: warning
-          category: application
+          category: performance
         annotations:
-          summary: "Медленные запросы в {{ $labels.job }}"
-          description: "95-й перцентиль времени ответа: {{ $value | humanize }}s"
+          summary: "⚠️ Медленные запросы"
+          description: "95% запросов выполняются дольше 3 секунд"
+          value: "{{ $value | humanizeDuration }}"
 
-  # Алерты Docker контейнеров
-  - name: container_alerts
+      # Очень медленные запросы
+      - alert: VerySlowRequests
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 10
+        for: 3m
+        labels:
+          severity: critical
+          category: performance
+        annotations:
+          summary: "🚨 ОЧЕНЬ МЕДЛЕННЫЕ ЗАПРОСЫ"
+          description: "95% запросов выполняются дольше 10 секунд"
+          value: "{{ $value | humanizeDuration }}"
+
+  - name: website_traffic
     interval: 30s
     rules:
-      # Контейнер перезапускается
-      - alert: ContainerRestarting
-        expr: rate(container_last_seen[5m]) > 0
-        for: 5m
+      # Резкое падение трафика (возможная проблема)
+      - alert: TrafficDropped
+        expr: rate(nginx_http_requests_total[5m]) < 0.1
+        for: 10m
         labels:
           severity: warning
-          category: container
+          category: traffic
         annotations:
-          summary: "Контейнер {{ $labels.name }} часто перезапускается"
-          description: "Контейнер перезапускался {{ $value | humanize }} раз за последние 5 минут"
+          summary: "⚠️ Резкое падение трафика"
+          description: "Количество запросов очень низкое"
+          value: "{{ $value | humanize }} запросов/сек"
 
-      # Высокое использование CPU контейнером
-      - alert: ContainerHighCPU
-        expr: rate(container_cpu_usage_seconds_total[5m]) * 100 > 80
-        for: 5m
+      # Аномально высокий трафик (возможная атака)
+      - alert: TrafficSpike
+        expr: rate(nginx_http_requests_total[1m]) > 1000
+        for: 2m
         labels:
           severity: warning
-          category: container
+          category: traffic
         annotations:
-          summary: "Контейнер {{ $labels.name }} использует много CPU"
-          description: "CPU: {{ $value | humanize }}%"
+          summary: "⚠️ Аномально высокий трафик"
+          description: "Более 1000 запросов в секунду - возможна DDoS атака"
+          value: "{{ $value | humanize }} запросов/сек"
 
-      # Высокое использование памяти контейнером
-      - alert: ContainerHighMemory
-        expr: (container_memory_usage_bytes / container_spec_memory_limit_bytes) * 100 > 85
-        for: 5m
-        labels:
-          severity: warning
-          category: container
-        annotations:
-          summary: "Контейнер {{ $labels.name }} использует много памяти"
-          description: "Память: {{ $value | humanize }}%"
-
-  # Алерты базы данных
-  - name: database_alerts
+  - name: database_critical
     interval: 30s
     rules:
       # База данных недоступна
@@ -155,27 +131,91 @@ groups:
           severity: critical
           category: database
         annotations:
-          summary: "🔴 PostgreSQL недоступен"
-          description: "База данных не отвечает более 1 минуты"
+          summary: "🚨 БАЗА ДАННЫХ НЕ РАБОТАЕТ"
+          description: "PostgreSQL недоступна более 1 минуты"
 
-      # Много активных подключений
-      - alert: TooManyConnections
-        expr: pg_stat_activity_count > 80
+      # Слишком много подключений к БД
+      - alert: TooManyDatabaseConnections
+        expr: pg_stat_activity_count > 90
+        for: 5m
+        labels:
+          severity: critical
+          category: database
+        annotations:
+          summary: "🚨 Слишком много подключений к БД"
+          description: "PostgreSQL имеет {{ $value }} активных подключений (лимит близок)"
+          value: "{{ $value }}"
+
+      # Медленные запросы к БД
+      - alert: SlowDatabaseQueries
+        expr: pg_stat_activity_max_tx_duration > 30
         for: 5m
         labels:
           severity: warning
           category: database
         annotations:
-          summary: "Много активных подключений к БД"
-          description: "Активных подключений: {{ $value }}"
+          summary: "⚠️ Медленные запросы к БД"
+          description: "Есть запросы выполняющиеся более 30 секунд"
+          value: "{{ $value | humanizeDuration }}"
 
-      # Медленные запросы
-      - alert: SlowQueries
-        expr: rate(pg_stat_statements_mean_time_seconds[5m]) > 1
-        for: 5m
+  - name: ssl_certificate
+    interval: 1h
+    rules:
+      # SSL сертификат скоро истечёт
+      - alert: SSLCertificateExpiringSoon
+        expr: (ssl_certificate_expiry_seconds - time()) / 86400 < 30
+        for: 1h
         labels:
           severity: warning
-          category: database
+          category: security
         annotations:
-          summary: "Медленные запросы в PostgreSQL"
-          description: "Среднее время запроса: {{ $value | humanize }}s"
+          summary: "⚠️ SSL сертификат истекает"
+          description: "SSL сертификат истечёт через {{ $value | humanize }} дней"
+          value: "{{ $value }}"
+
+      # SSL сертификат истёк
+      - alert: SSLCertificateExpired
+        expr: (ssl_certificate_expiry_seconds - time()) < 0
+        for: 5m
+        labels:
+          severity: critical
+          category: security
+        annotations:
+          summary: "🚨 SSL СЕРТИФИКАТ ИСТЁК"
+          description: "SSL сертификат больше не действителен!"
+
+  - name: application_health
+    interval: 30s
+    rules:
+      # Приложение не отвечает на health check
+      - alert: HealthCheckFailed
+        expr: probe_success{job="blackbox"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          category: health
+        annotations:
+          summary: "🚨 Health Check не проходит"
+          description: "Приложение не отвечает на health check более 2 минут"
+
+      # Контейнер приложения перезапустился
+      - alert: AppContainerRestarted
+        expr: rate(container_last_seen{name="gocart_app"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          category: container
+        annotations:
+          summary: "⚠️ Контейнер приложения перезапустился"
+          description: "Контейнер gocart_app был перезапущен"
+
+      # Контейнер приложения остановлен
+      - alert: AppContainerDown
+        expr: container_last_seen{name="gocart_app"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          category: container
+        annotations:
+          summary: "🚨 КОНТЕЙНЕР ПРИЛОЖЕНИЯ ОСТАНОВЛЕН"
+          description: "Контейнер gocart_app не работает"

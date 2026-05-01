@@ -1,82 +1,235 @@
 version: '3.8'
 
 services:
-  # Next.js приложение
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: gocart-app
-    restart: unless-stopped
-    ports:
-      - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - NEXT_PUBLIC_CURRENCY_SYMBOL=₸
-    networks:
-      - gocart-network
-    depends_on:
-      - postgres
-    volumes:
-      - ./public:/app/public:ro
-
-  # PostgreSQL база данных
+  # PostgreSQL Database (в Docker на порту 5434, чтобы не конфликтовать с локальным на 5433)
   postgres:
     image: postgres:15-alpine
-    container_name: gocart-postgres
+    container_name: gocart_postgres
     restart: unless-stopped
-    ports:
-      - "5432:5432"
     environment:
-      - POSTGRES_USER=gocart_user
-      - POSTGRES_PASSWORD=gocart_password
-      - POSTGRES_DB=gocart_db
+      POSTGRES_USER: gocart_user
+      POSTGRES_PASSWORD: gocart_password
+      POSTGRES_DB: gocart_db
+    ports:
+      - "5434:5432"  # Изменено с 5433 на 5434
     volumes:
-      - postgres-data:/var/lib/postgresql/data
-      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
     networks:
-      - gocart-network
+      - gocart_network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gocart_user -d gocart_db"]
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # Next.js Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gocart_app
+    restart: unless-stopped
+    ports:
+      - "3002:3000"  # Изменено с 3000 на 3002 чтобы не конфликтовать с dev server
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://gocart_user:gocart_password@host.docker.internal:5433/gocart_db  # Локальный postgres на 5433
+      # Или используйте postgres в Docker: postgresql://gocart_user:gocart_password@postgres:5432/gocart_db
+      - NEXTAUTH_URL=http://localhost:3002  # Изменено на 3002
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      - NEXT_PUBLIC_CURRENCY_SYMBOL=₸
+    networks:
+      - gocart_network
+    volumes:
+      - ./public:/app/public
+      - node_modules:/app/node_modules
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
   # Nginx Reverse Proxy
   nginx:
     image: nginx:alpine
-    container_name: gocart-nginx
+    container_name: gocart_nginx
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "8888:80"  # Изменено с 80 на 8888 чтобы не конфликтовать
+      - "8443:443"  # Изменено с 443 на 8443
     volumes:
-      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./docker/nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/logs:/var/log/nginx
+    depends_on:
+      - app
     networks:
-      - gocart-network
+      - gocart_network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Prometheus - Metrics Collection
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: gocart_prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    networks:
+      - gocart_network
     depends_on:
       - app
 
-  # Redis для кэширования (опционально)
-  redis:
-    image: redis:7-alpine
-    container_name: gocart-redis
+  # Grafana - Metrics Visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: gocart_grafana
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin2747
+      - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
-      - redis-data:/data
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     networks:
-      - gocart-network
-    command: redis-server --appendonly yes
+      - gocart_network
+    depends_on:
+      - prometheus
 
-networks:
-  gocart-network:
-    driver: bridge
+  # Node Exporter - System Metrics
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: gocart_node_exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    networks:
+      - gocart_network
+
+  # AlertManager - Alert Management
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: gocart_alertmanager
+    restart: unless-stopped
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    networks:
+      - gocart_network
+    depends_on:
+      - prometheus
+
+  # cAdvisor - Container Metrics
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: gocart_cadvisor
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    networks:
+      - gocart_network
+
+  # Jenkins - CI/CD
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: gocart_jenkins
+    restart: unless-stopped
+    ports:
+      - "8082:8080"  # Изменено с 8080 на 8082 чтобы не конфликтовать
+      - "50001:50000"  # Изменено с 50000 на 50001
+    environment:
+      - JENKINS_OPTS=--prefix=/jenkins
+    volumes:
+      - jenkins_data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - gocart_network
+    user: root
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/jenkins/login || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # PostgreSQL Exporter - Database Metrics (для postgres в Docker на порту 5434)
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:latest
+    container_name: gocart_postgres_exporter
+    restart: unless-stopped
+    ports:
+      - "9187:9187"
+    environment:
+      DATA_SOURCE_NAME: "postgresql://gocart_user:gocart_password@postgres:5432/gocart_db?sslmode=disable"
+    networks:
+      - gocart_network
+    depends_on:
+      - postgres
+
+  # Nginx Prometheus Exporter
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:latest
+    container_name: gocart_nginx_exporter
+    restart: unless-stopped
+    ports:
+      - "9113:9113"
+    command:
+      - '-nginx.scrape-uri=http://nginx:80/stub_status'
+    networks:
+      - gocart_network
+    depends_on:
+      - nginx
 
 volumes:
-  postgres-data:
+  postgres_data:
     driver: local
-  redis-data:
+  node_modules:
     driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  alertmanager_data:
+    driver: local
+  jenkins_data:
+    driver: local
+
+networks:
+  gocart_network:
+    driver: bridge

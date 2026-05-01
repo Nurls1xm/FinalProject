@@ -1,0 +1,137 @@
+{
+  "name": "GoCart AI Code Review Configuration",
+  "version": "1.0.0",
+  "description": "Конфигурация для автоматического AI-анализа кода проекта GoCart",
+  
+  "analysis": {
+    "enabled": true,
+    "runOnCommit": false,
+    "runOnPR": true,
+    "runOnSchedule": true,
+    "schedule": "0 2 * * *"
+  },
+  
+  "scope": {
+    "includeDirs": [
+      "app",
+      "components",
+      "lib",
+      "prisma",
+      "scripts",
+      "monitoring"
+    ],
+    "excludeDirs": [
+      "node_modules",
+      ".next",
+      "out",
+      "build",
+      ".git",
+      "backups",
+      "prometheus/data",
+      "grafana/data",
+      "ai-reports"
+    ],
+    "fileExtensions": [
+      ".js",
+      ".jsx",
+      ".ts",
+      ".tsx",
+      ".json",
+      ".prisma",
+      ".yml",
+      ".yaml",
+      ".sh"
+    ],
+    "maxFileSize": 500000
+  },
+  
+  "rules": {
+    "no-console": {
+      "enabled": true,
+      "severity": "warning",
+      "description": "Запрещает использование console.log в production коде"
+    },
+    "no-hardcoded-secrets": {
+      "enabled": true,
+      "severity": "error",
+      "description": "Обнаруживает хардкод паролей, API ключей и токенов"
+    },
+    "no-var": {
+      "enabled": true,
+      "severity": "warning",
+      "description": "Рекомендует использовать let/const вместо var"
+    },
+    "max-line-length": {
+      "enabled": true,
+      "severity": "warning",
+      "maxLength": 120,
+      "description": "Ограничивает длину строки"
+    },
+    "todo-comment": {
+      "enabled": true,
+      "severity": "info",
+      "description": "Отслеживает TODO и FIXME комментарии"
+    }
+  },
+  
+  "ai": {
+    "enabled": true,
+    "provider": "openai",
+    "model": "gpt-4",
+    "maxTokens": 1000,
+    "temperature": 0.3,
+    "analysisDepth": "standard",
+    "focusAreas": [
+      "security",
+      "performance",
+      "best-practices",
+      "code-quality",
+      "maintainability"
+    ]
+  },
+  
+  "reporting": {
+    "formats": ["markdown", "json", "html"],
+    "outputDir": "ai-reports",
+    "includeGitInfo": true,
+    "includeStatistics": true,
+    "includeRecommendations": true,
+    "archiveReports": true,
+    "maxReportsToKeep": 30
+  },
+  
+  "notifications": {
+    "telegram": {
+      "enabled": true,
+      "sendOnSuccess": true,
+      "sendOnFailure": true,
+      "sendOnWarnings": true,
+      "includeStatistics": true
+    },
+    "email": {
+      "enabled": false,
+      "recipients": []
+    }
+  },
+  
+  "thresholds": {
+    "maxErrors": 5,
+    "maxWarnings": 20,
+    "failOnErrors": true,
+    "failOnWarnings": false
+  },
+  
+  "integration": {
+    "jenkins": {
+      "enabled": true,
+      "stage": "AI Code Review",
+      "archiveArtifacts": true,
+      "publishReports": true
+    },
+    "github": {
+      "enabled": true,
+      "createIssues": false,
+      "commentOnPR": true
+    }
+  }
+}

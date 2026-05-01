@@ -3,14 +3,17 @@ import Counter from "@/components/Counter";
 import OrderSummary from "@/components/OrderSummary";
 import PageTitle from "@/components/PageTitle";
 import { deleteItemFromCart } from "@/lib/features/cart/cartSlice";
+import { setAddresses, setLoading } from "@/lib/features/address/addressSlice";
 import { Trash2Icon } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useSession } from "next-auth/react";
 
 export default function Cart() {
 
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '₸';
+    const { data: session } = useSession();
     
     const { cartItems } = useSelector(state => state.cart);
     const products = useSelector(state => state.product.list);
@@ -19,6 +22,57 @@ export default function Cart() {
 
     const [cartArray, setCartArray] = useState([]);
     const [totalPrice, setTotalPrice] = useState(0);
+
+    // Загрузка адресов из базы данных
+    useEffect(() => {
+        const loadAddresses = async () => {
+            // Егер session жоқ болса, адрестерді жүктемейміз
+            if (!session?.user?.id) {
+                dispatch(setAddresses([]));
+                return;
+            }
+            
+            try {
+                dispatch(setLoading(true));
+                const userId = session.user.id;
+                
+                const response = await fetch(`/api/address?userId=${userId}`);
+                
+                if (!response.ok) {
+                    console.error('Ошибка загрузки адресов:', response.status, response.statusText);
+                    // Если ошибка, устанавливаем пустой массив
+                    dispatch(setAddresses([]));
+                    return;
+                }
+                
+                const contentType = response.headers.get("content-type");
+                if (contentType && contentType.indexOf("application/json") !== -1) {
+                    const data = await response.json();
+                    // API { addresses: [...] } форматында қайтарады
+                    const addresses = data.addresses || data;
+                    // Проверяем, что addresses это массив
+                    if (Array.isArray(addresses)) {
+                        dispatch(setAddresses(addresses));
+                    } else {
+                        console.error('Ответ не является массивом:', data);
+                        dispatch(setAddresses([]));
+                    }
+                } else {
+                    const text = await response.text();
+                    console.error('Ответ не является JSON:', text);
+                    dispatch(setAddresses([]));
+                }
+            } catch (error) {
+                console.error('Ошибка загрузки адресов:', error);
+                // В случае ошибки устанавливаем пустой массив
+                dispatch(setAddresses([]));
+            } finally {
+                dispatch(setLoading(false));
+            }
+        };
+
+        loadAddresses();
+    }, [dispatch, session]);
 
     const createCartArray = () => {
         setTotalPrice(0);

@@ -2,30 +2,30 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
   external_labels:
-    cluster: 'gocart-production'
+    monitor: 'gocart-monitor'
     environment: 'production'
 
-# AlertManager конфигурация
+# Alertmanager configuration
 alerting:
   alertmanagers:
     - static_configs:
         - targets:
             - alertmanager:9093
 
-# Правила алертов
+# Load rules once and periodically evaluate them
 rule_files:
-  - 'alerts.yml'
+  - '/etc/prometheus/alerts.yml'
 
-# Targets для сбора метрик
+# Scrape configurations
 scrape_configs:
-  # Prometheus сам себя
+  # Prometheus itself
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
         labels:
           service: 'prometheus'
 
-  # Node Exporter - системные метрики
+  # Node Exporter (system metrics)
   - job_name: 'node-exporter'
     static_configs:
       - targets: ['node-exporter:9100']
@@ -33,39 +33,45 @@ scrape_configs:
           service: 'node-exporter'
           instance: 'gocart-server'
 
-  # cAdvisor - Docker контейнеры
+  # Next.js Application
+  - job_name: 'nextjs-app'
+    static_configs:
+      - targets: ['app:3000']
+        labels:
+          service: 'nextjs'
+          app: 'gocart'
+    metrics_path: '/api/metrics'
+    scrape_interval: 30s
+
+  # PostgreSQL Exporter
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+        labels:
+          service: 'postgresql'
+          database: 'gocart_db'
+
+  # Nginx
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx-exporter:9113']
+        labels:
+          service: 'nginx'
+          role: 'reverse-proxy'
+
+  # cAdvisor (Docker container metrics)
   - job_name: 'cadvisor'
     static_configs:
       - targets: ['cadvisor:8080']
         labels:
           service: 'cadvisor'
 
-  # Next.js приложение (если добавите /metrics endpoint)
-  - job_name: 'gocart-app'
+  # Jenkins CI/CD
+  - job_name: 'jenkins'
     static_configs:
-      - targets: ['app:3000']
+      - targets: ['jenkins:8080']
         labels:
-          service: 'gocart-app'
-    metrics_path: '/api/metrics'
+          service: 'jenkins'
+          role: 'ci-cd'
+    metrics_path: '/jenkins/prometheus'
     scrape_interval: 30s
-
-  # PostgreSQL Exporter (опционально)
-  - job_name: 'postgres'
-    static_configs:
-      - targets: ['postgres-exporter:9187']
-        labels:
-          service: 'postgres'
-
-  # Nginx Exporter (опционально)
-  - job_name: 'nginx'
-    static_configs:
-      - targets: ['nginx-exporter:9113']
-        labels:
-          service: 'nginx'
-
-  # Redis Exporter (опционально)
-  - job_name: 'redis'
-    static_configs:
-      - targets: ['redis-exporter:9121']
-        labels:
-          service: 'redis'

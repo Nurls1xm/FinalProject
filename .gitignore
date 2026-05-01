@@ -56,3 +56,6 @@ grafana/data/
 backups/
 *.sql
 *.dump
+
+# AI Reports
+ai-reports/

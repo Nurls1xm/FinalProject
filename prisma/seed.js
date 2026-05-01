@@ -16,10 +16,10 @@ async function main() {
 
   // Создание пользователей
   const user1 = await prisma.user.upsert({
-    where: { id: 'user_1' },
+    where: { id: 'user_2example123456789' },
     update: {},
     create: {
-      id: 'user_1',
+      id: 'user_2example123456789',
       name: 'Ерлан Нұрланов',
       email: 'erlan@gocart.kz',
       image: '/assets/profile_pic1.jpg',
@@ -43,11 +43,11 @@ async function main() {
 
   // Создание магазина
   const store = await prisma.store.upsert({
-    where: { id: 'store_1' },
+    where: { id: 'store_example123' },
     update: {},
     create: {
-      id: 'store_1',
-      userId: 'user_1',
+      id: 'store_example123',
+      userId: 'user_2example123456789',
       name: 'Бақытты дүкен',
       description: 'Бақытты дүкенде біз сауда-саттықтың қарапайым, ақылды және қанағаттанарлық болуы керек деп санаймыз.',
       username: 'happyshop',
@@ -72,7 +72,7 @@ async function main() {
       price: 12990,
       images: ['/assets/product_img1.png'],
       category: 'Безендіру',
-      storeId: 'store_1',
+      storeId: 'store_example123',
     },
     {
       id: 'prod_2',
@@ -82,7 +82,7 @@ async function main() {
       price: 18990,
       images: ['/assets/product_img2.png'],
       category: 'Динамиктер',
-      storeId: 'store_1',
+      storeId: 'store_example123',
     },
     {
       id: 'prod_3',
@@ -92,7 +92,7 @@ async function main() {
       price: 24990,
       images: ['/assets/product_img3.png'],
       category: 'Сағаттар',
-      storeId: 'store_1',
+      storeId: 'store_example123',
     },
     {
       id: 'prod_4',
@@ -102,7 +102,7 @@ async function main() {
       price: 22990,
       images: ['/assets/product_img4.png'],
       category: 'Құлаққаптар',
-      storeId: 'store_1',
+      storeId: 'store_example123',
     },
     {
       id: 'prod_5',
@@ -112,7 +112,7 @@ async function main() {
       price: 19990,
       images: ['/assets/product_img5.png'],
       category: 'Сағаттар',
-      storeId: 'store_1',
+      storeId: 'store_example123',
     },
   ];
 
@@ -161,9 +161,9 @@ async function main() {
   // Создание адреса
   const address = await prisma.address.create({
     data: {
-      userId: 'user_2',
-      name: 'Айгерім Сейтова',
-      email: 'aigerim@gocart.kz',
+      userId: 'user_2example123456789',
+      name: 'Ерлан Нұрланов',
+      email: 'erlan@gocart.kz',
       street: 'Абай даңғылы 123',
       city: 'Алматы',
       state: 'Алматы облысы',

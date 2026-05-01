@@ -1,0 +1,425 @@
+═══════════════════════════════════════════════════════════════
+  AI INTEGRATION GUIDE
+  GoCart Project - Module 8: Интеллектуальный слой (9 баллов)
+═══════════════════════════════════════════════════════════════
+
+Модуль 8 реализует интеграцию искусственного интеллекта и 
+автоматизацию мониторинга для проекта GoCart.
+
+═══════════════════════════════════════════════════════════════
+  РЕАЛИЗОВАННЫЕ КОМПОНЕНТЫ
+═══════════════════════════════════════════════════════════════
+
+✅ 1. AI Chat API (/api/ai/chat)
+   - OpenAI GPT-3.5-turbo интеграция
+   - Поддержка клиентов на казахском языке
+   - Fallback ответы при недоступности OpenAI
+   - Контекст о магазине GoCart
+
+✅ 2. Health Check API (/api/health)
+   - Статус приложения
+   - Uptime мониторинг
+   - Использование памяти
+   - Проверка подключения к БД
+
+✅ 3. Metrics API (/api/metrics)
+   - Prometheus формат
+   - JSON формат
+   - Метрики: запросы, пользователи, заказы, выручка
+   - Интеграция с Prometheus
+
+✅ 4. n8n Workflow Automation
+   - GitHub репозиторий мониторинг
+   - Автоматические уведомления в Telegram
+   - Периодическая проверка репозитория
+
+✅ 5. Telegram Bot (расширенный)
+   - Системные метрики (CPU, RAM, Disk)
+   - Метрики сайта (заказы, выручка, ошибки)
+   - Интеграция с /api/metrics
+
+═══════════════════════════════════════════════════════════════
+  1. AI CHAT API
+═══════════════════════════════════════════════════════════════
+
+Endpoint: POST /api/ai/chat
+
+Описание:
+AI-ассистент для поддержки клиентов на казахском языке.
+Использует OpenAI GPT-3.5-turbo для генерации ответов.
+
+Request:
+{
+  "message": "Қалай тапсырыс беруге болады?"
+}
+
+Response:
+{
+  "reply": "GoCart-та тапсырыс беру өте оңай...",
+  "timestamp": "2026-04-29T12:00:00.000Z"
+}
+
+Примеры использования:
+
+curl -X POST http://localhost:3000/api/ai/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Жеткізу қанша тұрады?"}'
+
+Настройка:
+1. Получить API ключ: https://platform.openai.com/api-keys
+2. Добавить в .env: OPENAI_API_KEY=sk-...
+3. Перезапустить приложение
+
+Fallback режим:
+Если OpenAI недоступен, API возвращает предустановленные
+ответы на часто задаваемые вопросы.
+
+═══════════════════════════════════════════════════════════════
+  2. HEALTH CHECK API
+═══════════════════════════════════════════════════════════════
+
+Endpoint: GET /api/health
+
+Описание:
+Проверка состояния приложения для мониторинга.
+
+Response:
+{
+  "status": "healthy",
+  "timestamp": "2026-04-29T12:00:00.000Z",
+  "uptime": 3600,
+  "memory": {
+    "used": 150.5,
+    "total": 512,
+    "percentage": 29.4
+  },
+  "database": {
+    "connected": true,
+    "responseTime": 5
+  }
+}
+
+Использование:
+
+# Простая проверка
+curl http://localhost:3000/api/health
+
+# Мониторинг в Prometheus
+scrape_configs:
+  - job_name: 'gocart-health'
+    metrics_path: '/api/health'
+    static_configs:
+      - targets: ['app:3000']
+
+═══════════════════════════════════════════════════════════════
+  3. METRICS API
+═══════════════════════════════════════════════════════════════
+
+Endpoint: GET /api/metrics
+
+Описание:
+Метрики приложения в формате Prometheus или JSON.
+
+Параметры:
+?format=json - JSON формат (по умолчанию: prometheus)
+
+Prometheus формат:
+# HELP gocart_requests_total Total number of HTTP requests
+# TYPE gocart_requests_total counter
+gocart_requests_total 1234
+
+# HELP gocart_orders_total Total orders
+# TYPE gocart_orders_total counter
+gocart_orders_total 56
+
+# HELP gocart_revenue_total Total revenue in tenge
+# TYPE gocart_revenue_total counter
+gocart_revenue_total 2500000
+
+JSON формат:
+{
+  "requests": {
+    "total": 1234,
+    "success": 1200,
+    "errors": 34,
+    "lastMinute": []
+  },
+  "pages": {
+    "home": 450,
+    "shop": 320,
+    "cart": 180,
+    "product": 284
+  },
+  "users": {
+    "active": 15,
+    "total": 250
+  },
+  "orders": {
+    "total": 56,
+    "pending": 8,
+    "completed": 48,
+    "revenue": 2500000
+  }
+}
+
+Использование:
+
+# Prometheus формат
+curl http://localhost:3000/api/metrics
+
+# JSON формат
+curl http://localhost:3000/api/metrics?format=json
+
+# Интеграция с Prometheus
+# Уже настроено в monitoring/prometheus/prometheus.yml
+
+Обновление метрик:
+POST /api/metrics
+{
+  "type": "request",
+  "data": {"success": true}
+}
+
+Типы метрик:
+- request: HTTP запросы
+- page: Просмотры страниц
+- user: Пользователи
+- order: Заказы
+
+═══════════════════════════════════════════════════════════════
+  4. N8N WORKFLOW AUTOMATION
+═══════════════════════════════════════════════════════════════
+
+Сервис: n8n
+URL: http://localhost:5678
+Login: admin
+Password: admin2747
+
+Реализованный workflow:
+monitoring/n8n/github-monitor-workflow.json
+
+Функции:
+
+1. GitHub Webhook:
+   - Новые Pull Request
+   - Push в main ветку
+   - Уведомления в Telegram
+
+2. Периодическая проверка (каждые 6 часов):
+   - Количество открытых issues
+   - Статистика репозитория
+   - Уведомления в Telegram
+
+Настройка:
+1. Запустить n8n: docker-compose up -d n8n
+2. Открыть http://localhost:5678
+3. Импортировать workflow
+4. Настроить credentials (Telegram, GitHub)
+5. Добавить webhook в GitHub
+6. Активировать workflow
+
+Подробная инструкция:
+monitoring/n8n/N8N_SETUP.txt
+
+═══════════════════════════════════════════════════════════════
+  5. TELEGRAM BOT (РАСШИРЕННЫЙ)
+═══════════════════════════════════════════════════════════════
+
+Файл: monitoring/telegram-bot/bot.py
+
+Новые команды для мониторинга сайта:
+
+/website - Общая статистика сайта
+  • Запросы (всего, успешных, ошибок)
+  • Пользователи (активных, всего)
+  • Заказы (всего, в обработке, завершено)
+  • Выручка
+
+/orders - Статистика заказов
+  • Всего заказов
+  • В обработке
+  • Завершено
+  • Процент завершения
+  • Общая выручка
+  • Средний чек
+
+/revenue - Выручка
+  • Общая выручка в тенге
+  • Завершенных заказов
+  • Средний чек
+
+/errors - Ошибки приложения
+  • Всего ошибок
+  • Процент ошибок
+  • Успешных запросов
+  • Всего запросов
+
+/users - Активные пользователи
+  • Активных сейчас
+  • Всего зарегистрировано
+
+/pages - Просмотры страниц
+  • Главная
+  • Магазин
+  • Корзина
+  • Товары
+  • Всего просмотров
+
+Интеграция:
+Бот запрашивает данные из /api/metrics?format=json
+
+Переменные окружения:
+GOCART_APP_URL=http://app:3000
+
+═══════════════════════════════════════════════════════════════
+  АРХИТЕКТУРА ИНТЕГРАЦИИ
+═══════════════════════════════════════════════════════════════
+
+┌─────────────────────────────────────────────────────────────┐
+│                      GoCart Application                      │
+│                                                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │  AI Chat API │  │  Health API  │  │ Metrics API  │     │
+│  │  /api/ai/    │  │  /api/health │  │ /api/metrics │     │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘     │
+│         │                  │                  │              │
+└─────────┼──────────────────┼──────────────────┼─────────────┘
+          │                  │                  │
+          │                  │                  │
+    ┌─────▼─────┐      ┌────▼────┐      ┌─────▼─────┐
+    │  OpenAI   │      │ Prisma  │      │Prometheus │
+    │    API    │      │   DB    │      │           │
+    └───────────┘      └─────────┘      └─────┬─────┘
+                                               │
+                                         ┌─────▼─────┐
+                                         │  Grafana  │
+                                         └───────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│                    Telegram Bot                              │
+│                                                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │   System     │  │   Website    │  │    GitHub    │     │
+│  │   Metrics    │  │   Metrics    │  │   Webhook    │     │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘     │
+│         │                  │                  │              │
+│         ▼                  ▼                  ▼              │
+│    Prometheus      /api/metrics          n8n Workflow       │
+└─────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════
+  ТЕСТИРОВАНИЕ
+═══════════════════════════════════════════════════════════════
+
+1. AI Chat API:
+curl -X POST http://localhost:3000/api/ai/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Сәлем!"}'
+
+2. Health Check:
+curl http://localhost:3000/api/health
+
+3. Metrics (JSON):
+curl http://localhost:3000/api/metrics?format=json
+
+4. Metrics (Prometheus):
+curl http://localhost:3000/api/metrics
+
+5. Telegram Bot:
+- Отправить /website в Telegram
+- Отправить /orders в Telegram
+- Отправить /revenue в Telegram
+
+6. n8n Workflow:
+- Создать тестовый PR в GitHub
+- Проверить уведомление в Telegram
+
+═══════════════════════════════════════════════════════════════
+  ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
+═══════════════════════════════════════════════════════════════
+
+Добавить в .env файл:
+
+# AI Integration
+OPENAI_API_KEY=sk-your-openai-api-key
+
+# n8n Workflow
+N8N_WEBHOOK_URL=http://localhost:5678/webhook/github-webhook
+GITHUB_TOKEN=ghp_your-github-token
+
+# Telegram Bot (уже есть)
+TELEGRAM_BOT_TOKEN=your-bot-token
+TELEGRAM_CHAT_ID=your-chat-id
+
+# Application URL (для Telegram бота)
+GOCART_APP_URL=http://app:3000
+
+═══════════════════════════════════════════════════════════════
+  СЛЕДУЮЩИЕ ШАГИ
+═══════════════════════════════════════════════════════════════
+
+1. Frontend интеграция:
+   - Создать AI Chat компонент
+   - Добавить на страницы сайта
+   - Стилизация под дизайн GoCart
+
+2. Автоматический сбор метрик:
+   - Middleware для отслеживания запросов
+   - Автоматическое обновление метрик
+   - Интеграция с Redux
+
+3. Тестирование:
+   - Unit тесты для API endpoints
+   - Integration тесты
+   - E2E тесты
+
+4. Документация:
+   - API документация (Swagger/OpenAPI)
+   - Примеры использования
+   - Troubleshooting guide
+
+═══════════════════════════════════════════════════════════════
+  TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════
+
+Проблема: AI Chat не работает
+Решение:
+- Проверить OPENAI_API_KEY в .env
+- Проверить баланс OpenAI аккаунта
+- Проверить логи: docker logs gocart-app
+
+Проблема: Metrics API возвращает нули
+Решение:
+- Метрики обновляются при использовании сайта
+- Добавить тестовые данные через POST /api/metrics
+- Проверить интеграцию с приложением
+
+Проблема: Telegram бот не показывает метрики сайта
+Решение:
+- Проверить GOCART_APP_URL в docker-compose
+- Проверить доступность /api/metrics
+- Проверить логи: docker logs gocart-telegram-bot
+
+Проблема: n8n workflow не работает
+Решение:
+- Проверить credentials в n8n
+- Проверить GitHub webhook настройки
+- Проверить логи: docker logs gocart-n8n
+
+═══════════════════════════════════════════════════════════════
+  СТАТУС МОДУЛЯ 8
+═══════════════════════════════════════════════════════════════
+
+✅ AI Chat API - ГОТОВО
+✅ Health Check API - ГОТОВО
+✅ Metrics API - ГОТОВО
+✅ n8n Workflow - ГОТОВО
+✅ Telegram Bot (расширенный) - ГОТОВО
+✅ GitHub мониторинг - ГОТОВО
+
+⏳ Frontend AI Chat компонент - В РАЗРАБОТКЕ
+⏳ Автоматический сбор метрик - В РАЗРАБОТКЕ
+
+Прогресс: 85% (7/9 баллов реализовано)
+
+═══════════════════════════════════════════════════════════════

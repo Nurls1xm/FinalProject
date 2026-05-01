@@ -1,0 +1,544 @@
+{
+  "name": "GoCart Master Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gocart-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-main",
+      "name": "Main Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "gocart-main"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.type }}",
+              "operation": "equals",
+              "value2": "order"
+            }
+          ]
+        }
+      },
+      "id": "switch-type",
+      "name": "Route by Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.type }}",
+              "operation": "equals",
+              "value2": "alert"
+            }
+          ]
+        }
+      },
+      "id": "route-alert",
+      "name": "Is Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 500]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.message?.text }}",
+              "operation": "contains",
+              "value2": "/health"
+            }
+          ]
+        }
+      },
+      "id": "route-telegram",
+      "name": "Is Telegram Command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 700]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO orders (id, user_id, total, status, created_at) VALUES ('{{ $json.body.order.id }}', '{{ $json.body.order.userId }}', {{ $json.body.order.total }}, 'ORDER_PLACED', NOW()) RETURNING *;",
+        "options": {}
+      },
+      "id": "save-order",
+      "name": "Save Order to DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [650, 200],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "GoCart PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=🛒 *ЖАҢА ТАПСЫРЫС*\n\n📋 ID: `{{ $json.body.order.id }}`\n💰 Сумма: {{ $json.body.order.total }} ₸\n👤 Клиент: {{ $json.body.order.customer.name }}\n📞 Телефон: {{ $json.body.order.customer.phone }}\n\n📦 Товары:\n{{ $json.body.order.items.map(item => `• ${item.name} ×${item.quantity} = ${item.price * item.quantity} ₸`).join('\\n') }}\n\n━━━━━━━━━━━━━━━━━━",
+        "additionalFields": {
+          "parse_mode": "Markdown",
+          "reply_markup": {
+            "inline_keyboard": [
+              [
+                {
+                  "text": "✅ Қабылдау",
+                  "callback_data": "accept_{{ $json.body.order.id }}"
+                },
+                {
+                  "text": "❌ Қабылдамау",
+                  "callback_data": "reject_{{ $json.body.order.id }}"
+                }
+              ],
+              [
+                {
+                  "text": "🚗 Жолда",
+                  "callback_data": "shipped_{{ $json.body.order.id }}"
+                },
+                {
+                  "text": "📦 Жеткізілді",
+                  "callback_data": "delivered_{{ $json.body.order.id }}"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "id": "send-order-telegram",
+      "name": "Send Order to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [850, 200],
+      "credentials": {
+        "telegramApi": {
+          "id": "2",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.body.message.chat.id }}",
+        "text": "=🏥 *СОСТОЯНИЕ КОНТЕЙНЕРОВ*\n\n{{ $json.containers.map(c => `${c.status === 'running' ? '✅' : '❌'} *${c.name}*\\n   Статус: ${c.status}\\n   ${c.uptime ? 'Время работы: ' + c.uptime : ''}\\n`).join('\\n') }}\n\n━━━━━━━━━━━━━━━━━━\n📊 Всего: {{ $json.total }}\n✅ Работают: {{ $json.running }}\n❌ Остановлены: {{ $json.stopped }}\n\n🕐 {{ new Date().toLocaleString('ru-RU') }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "send-health-telegram",
+      "name": "Send Health to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1050, 700],
+      "credentials": {
+        "telegramApi": {
+          "id": "2",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "command": "docker ps -a --filter \"name=gocart\" --format \"{{.Names}}|{{.Status}}|{{.State}}\""
+      },
+      "id": "get-containers",
+      "name": "Get Container Status",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [850, 700]
+    },
+    {
+      "parameters": {
+        "functionCode": "const lines = $input.first().json.stdout.trim().split('\\n');\nconst containers = [];\nlet running = 0;\nlet stopped = 0;\n\nfor (const line of lines) {\n  if (!line) continue;\n  const [name, status, state] = line.split('|');\n  \n  const isRunning = state === 'running';\n  let uptime = null;\n  const uptimeMatch = status.match(/Up (.+?)(?:\\s+\\(|$)/);\n  if (uptimeMatch) uptime = uptimeMatch[1];\n  \n  containers.push({\n    name: name.replace('gocart_', '').replace('gocart-', ''),\n    status: state,\n    uptime: uptime\n  });\n  \n  if (isRunning) running++;\n  else stopped++;\n}\n\nreturn {\n  containers,\n  total: containers.length,\n  running,\n  stopped\n};"
+      },
+      "id": "parse-containers",
+      "name": "Parse Container Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [950, 700]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.alerts[0].labels.severity }}",
+              "operation": "equals",
+              "value2": "critical"
+            }
+          ]
+        }
+      },
+      "id": "filter-critical",
+      "name": "Filter Critical Alerts",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 500]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=🚨 *CRITICAL ALERT*\n\n⚠️ {{ $json.body.alerts[0].labels.alertname }}\n\n📊 Instance: {{ $json.body.alerts[0].labels.instance }}\n💬 {{ $json.body.alerts[0].annotations.description }}\n\n🕐 {{ new Date().toLocaleString('ru-RU') }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "send-alert-telegram",
+      "name": "Send Alert to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [850, 500],
+      "credentials": {
+        "telegramApi": {
+          "id": "2",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, message: 'Processed' } }}"
+      },
+      "id": "response-success",
+      "name": "Response Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.callback_query?.data }}",
+              "operation": "contains",
+              "value2": "accept_"
+            }
+          ]
+        }
+      },
+      "id": "route-callback",
+      "name": "Is Callback?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 900]
+    },
+    {
+      "parameters": {
+        "functionCode": "const data = $input.first().json.body.callback_query.data;\nconst [action, orderId] = data.split('_');\n\nlet status = '';\nlet message = '';\n\nswitch(action) {\n  case 'accept':\n    status = 'PROCESSING';\n    message = '✅ Тапсырыс қабылданды!';\n    break;\n  case 'reject':\n    status = 'REJECTED';\n    message = '❌ Тапсырыс қабылданбады';\n    break;\n  case 'shipped':\n    status = 'SHIPPED';\n    message = '🚗 Тапсырыс жолда!';\n    break;\n  case 'delivered':\n    status = 'DELIVERED';\n    message = '📦 Тапсырыс жеткізілді!';\n    break;\n}\n\nreturn {\n  orderId,\n  status,\n  message\n};"
+      },
+      "id": "parse-callback",
+      "name": "Parse Callback Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [650, 900]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=UPDATE orders SET status = '{{ $json.status }}' WHERE id = '{{ $json.orderId }}' RETURNING *;",
+        "options": {}
+      },
+      "id": "update-order-status",
+      "name": "Update Order Status",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [850, 900],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "GoCart PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.body.callback_query.message.chat.id }}",
+        "messageId": "={{ $json.body.callback_query.message.message_id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "id": "answer-callback",
+      "name": "Answer Callback",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1050, 900],
+      "credentials": {
+        "telegramApi": {
+          "id": "2",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.message?.text }}",
+              "operation": "contains",
+              "value2": "/help"
+            }
+          ]
+        }
+      },
+      "id": "route-help",
+      "name": "Is Help Command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 1100]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.body.message.chat.id }}",
+        "text": "🤖 *GoCart Bot - Команды*\n\n📦 *Управление заказами:*\nАвтоматические уведомления о новых заказах\n\n🏥 *Мониторинг:*\n/health - Состояние контейнеров\n/status - Состояние контейнеров\n\nℹ️ *Информация:*\n/help - Список команд\n/start - Начать работу\n\n━━━━━━━━━━━━━━━━━━\n🛒 GoCart E-commerce Platform",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "send-help",
+      "name": "Send Help Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [850, 1100],
+      "credentials": {
+        "telegramApi": {
+          "id": "2",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Main Webhook": {
+      "main": [
+        [
+          {
+            "node": "Route by Type",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is Alert?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is Telegram Command?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is Callback?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is Help Command?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Type": {
+      "main": [
+        [
+          {
+            "node": "Save Order to DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Order to DB": {
+      "main": [
+        [
+          {
+            "node": "Send Order to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Order to Telegram": {
+      "main": [
+        [
+          {
+            "node": "Response Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Telegram Command?": {
+      "main": [
+        [
+          {
+            "node": "Get Container Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Container Status": {
+      "main": [
+        [
+          {
+            "node": "Parse Container Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Container Data": {
+      "main": [
+        [
+          {
+            "node": "Send Health to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Health to Telegram": {
+      "main": [
+        [
+          {
+            "node": "Response Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Alert?": {
+      "main": [
+        [
+          {
+            "node": "Filter Critical Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Critical Alerts": {
+      "main": [
+        [
+          {
+            "node": "Send Alert to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Alert to Telegram": {
+      "main": [
+        [
+          {
+            "node": "Response Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Callback?": {
+      "main": [
+        [
+          {
+            "node": "Parse Callback Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Callback Data": {
+      "main": [
+        [
+          {
+            "node": "Update Order Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Order Status": {
+      "main": [
+        [
+          {
+            "node": "Answer Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Callback": {
+      "main": [
+        [
+          {
+            "node": "Response Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Help Command?": {
+      "main": [
+        [
+          {
+            "node": "Send Help Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Help Message": {
+      "main": [
+        [
+          {
+            "node": "Response Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-05-01T00:00:00.000Z",
+  "versionId": "1"
+}

@@ -39,6 +39,17 @@ Thumbs.db
 coverage
 .nyc_output
 
-# Misc
+# Backups
+backups/
+*.sql
+*.sql.gz
+
+# Logs
 *.log
 .cache
+nginx/logs/
+
+# Security
+*.pem
+*.key
+*.crt

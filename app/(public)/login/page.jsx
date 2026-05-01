@@ -2,16 +2,39 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { signIn } from 'next-auth/react'
+import toast from 'react-hot-toast'
 
 export default function Login() {
     const router = useRouter()
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
+    const [isLoading, setIsLoading] = useState(false)
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault()
-        // Здесь будет логика авторизации
-        console.log('Login:', { email, password })
+        setIsLoading(true)
+
+        try {
+            const result = await signIn('credentials', {
+                email,
+                password,
+                redirect: false,
+            })
+
+            if (result?.error) {
+                toast.error(result.error)
+            } else {
+                toast.success('Жүйеге кірдіңіз!')
+                router.push('/')
+                router.refresh()
+            }
+        } catch (error) {
+            console.error('Ошибка входа:', error)
+            toast.error('Кіру кезінде қате пайда болды')
+        } finally {
+            setIsLoading(false)
+        }
     }
 
     return (
@@ -74,9 +97,10 @@ export default function Login() {
                         {/* Submit Button */}
                         <button
                             type="submit"
-                            className="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-medium py-3 rounded-full transition duration-200 hover:scale-[1.02] active:scale-95"
+                            disabled={isLoading}
+                            className="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-medium py-3 rounded-full transition duration-200 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                            Кіру
+                            {isLoading ? 'Кіруде...' : 'Кіру'}
                         </button>
                     </form>
 

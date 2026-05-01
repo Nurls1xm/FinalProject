@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN')
 CHAT_ID = os.getenv('TELEGRAM_CHAT_ID')
 PROMETHEUS_URL = os.getenv('PROMETHEUS_URL', 'http://prometheus:9090')
+GOCART_APP_URL = os.getenv('GOCART_APP_URL', 'http://app:3000')
 
 # Эмодзи для статусов
 EMOJI = {
@@ -42,15 +43,23 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Команда /start"""
     await update.message.reply_text(
         "🤖 GoCart Monitoring Bot\n\n"
-        "Доступные команды:\n"
+        "📊 *Системные метрики:*\n"
         "/status - Статус всех сервисов\n"
         "/metrics - Текущие метрики\n"
         "/cpu - Загрузка CPU\n"
         "/memory - Использование памяти\n"
         "/disk - Использование диска\n"
         "/containers - Статус контейнеров\n"
-        "/alerts - Активные алерты\n"
-        "/help - Помощь"
+        "/alerts - Активные алерты\n\n"
+        "🌐 *Метрики сайта:*\n"
+        "/website - Общая статистика сайта\n"
+        "/orders - Статистика заказов\n"
+        "/revenue - Выручка\n"
+        "/errors - Ошибки приложения\n"
+        "/users - Активные пользователи\n"
+        "/pages - Просмотры страниц\n\n"
+        "/help - Помощь",
+        parse_mode='Markdown'
     )
 
 async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -196,7 +205,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Команда /help"""
     await update.message.reply_text(
         "🤖 *GoCart Monitoring Bot*\n\n"
-        "*Команды:*\n"
+        "📊 *Системные команды:*\n"
         "/status - Статус всех сервисов\n"
         "/metrics - Текущие метрики (CPU, RAM, Disk)\n"
         "/cpu - Загрузка процессора\n"
@@ -204,15 +213,180 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/disk - Свободное место на диске\n"
         "/containers - Статус Docker контейнеров\n"
         "/alerts - Активные алерты\n\n"
+        "🌐 *Команды сайта:*\n"
+        "/website - Общая статистика сайта\n"
+        "/orders - Статистика заказов и выручка\n"
+        "/revenue - Детальная информация о выручке\n"
+        "/errors - Ошибки и проблемы приложения\n"
+        "/users - Активные пользователи\n"
+        "/pages - Просмотры страниц\n\n"
         "*Автоматические уведомления:*\n"
         "Бот автоматически отправляет уведомления при:\n"
         "• Высокой загрузке CPU (>80%)\n"
         "• Высоком использовании памяти (>85%)\n"
         "• Малом свободном месте (<15%)\n"
         "• Недоступности сервисов\n"
-        "• Ошибках в приложении\n",
+        "• Ошибках в приложении\n"
+        "• Новых заказах на сайте\n",
         parse_mode='Markdown'
     )
+
+async def website(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /website - общая статистика сайта"""
+    try:
+        response = requests.get(f'{GOCART_APP_URL}/api/metrics?format=json')
+        data = response.json()
+        
+        total_requests = data['requests']['total']
+        success_rate = (data['requests']['success'] / total_requests * 100) if total_requests > 0 else 0
+        error_rate = (data['requests']['errors'] / total_requests * 100) if total_requests > 0 else 0
+        rpm = data['requests']['lastMinute'].__len__() if isinstance(data['requests'].get('lastMinute'), list) else 0
+        
+        message = (
+            f"🌐 *Статистика сайта GoCart:*\n\n"
+            f"📊 *Запросы:*\n"
+            f"• Всего: {total_requests}\n"
+            f"• Успешных: {data['requests']['success']} ({success_rate:.1f}%)\n"
+            f"• Ошибок: {data['requests']['errors']} ({error_rate:.1f}%)\n"
+            f"• В минуту: {rpm}\n\n"
+            f"👥 *Пользователи:*\n"
+            f"• Активных: {data['users']['active']}\n"
+            f"• Всего: {data['users']['total']}\n\n"
+            f"🛒 *Заказы:*\n"
+            f"• Всего: {data['orders']['total']}\n"
+            f"• В обработке: {data['orders']['pending']}\n"
+            f"• Завершено: {data['orders']['completed']}\n"
+            f"• Выручка: {data['orders']['revenue']:,.0f}₸\n"
+        )
+        
+        await update.message.reply_text(message, parse_mode='Markdown')
+    except Exception as e:
+        logger.error(f"Error in website command: {e}")
+        await update.message.reply_text("❌ Ошибка получения статистики сайта")
+
+async def orders(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /orders - статистика заказов"""
+    try:
+        response = requests.get(f'{GOCART_APP_URL}/api/metrics?format=json')
+        data = response.json()
+        
+        orders_data = data['orders']
+        completion_rate = (orders_data['completed'] / orders_data['total'] * 100) if orders_data['total'] > 0 else 0
+        avg_order = orders_data['revenue'] / orders_data['completed'] if orders_data['completed'] > 0 else 0
+        
+        message = (
+            f"🛒 *Статистика заказов:*\n\n"
+            f"📦 *Заказы:*\n"
+            f"• Всего: {orders_data['total']}\n"
+            f"• В обработке: {orders_data['pending']}\n"
+            f"• Завершено: {orders_data['completed']}\n"
+            f"• Процент завершения: {completion_rate:.1f}%\n\n"
+            f"💰 *Финансы:*\n"
+            f"• Общая выручка: {orders_data['revenue']:,.0f}₸\n"
+            f"• Средний чек: {avg_order:,.0f}₸\n"
+        )
+        
+        await update.message.reply_text(message, parse_mode='Markdown')
+    except Exception as e:
+        logger.error(f"Error in orders command: {e}")
+        await update.message.reply_text("❌ Ошибка получения статистики заказов")
+
+async def revenue(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /revenue - выручка"""
+    try:
+        response = requests.get(f'{GOCART_APP_URL}/api/metrics?format=json')
+        data = response.json()
+        
+        revenue = data['orders']['revenue']
+        completed = data['orders']['completed']
+        avg_order = revenue / completed if completed > 0 else 0
+        
+        emoji = '🟢' if revenue > 1000000 else '🟡' if revenue > 500000 else '🔴'
+        
+        message = (
+            f"{emoji} *Выручка GoCart:*\n\n"
+            f"💰 *Общая выручка:* {revenue:,.0f}₸\n"
+            f"📦 *Завершенных заказов:* {completed}\n"
+            f"💳 *Средний чек:* {avg_order:,.0f}₸\n"
+        )
+        
+        await update.message.reply_text(message, parse_mode='Markdown')
+    except Exception as e:
+        logger.error(f"Error in revenue command: {e}")
+        await update.message.reply_text("❌ Ошибка получения данных о выручке")
+
+async def errors(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /errors - ошибки приложения"""
+    try:
+        response = requests.get(f'{GOCART_APP_URL}/api/metrics?format=json')
+        data = response.json()
+        
+        total_requests = data['requests']['total']
+        errors_count = data['requests']['errors']
+        error_rate = (errors_count / total_requests * 100) if total_requests > 0 else 0
+        
+        emoji = '🔴' if error_rate > 5 else '🟡' if error_rate > 1 else '🟢'
+        
+        message = (
+            f"{emoji} *Ошибки приложения:*\n\n"
+            f"❌ *Всего ошибок:* {errors_count}\n"
+            f"📊 *Процент ошибок:* {error_rate:.2f}%\n"
+            f"✅ *Успешных запросов:* {data['requests']['success']}\n"
+            f"📈 *Всего запросов:* {total_requests}\n"
+        )
+        
+        if error_rate > 5:
+            message += "\n⚠️ *Внимание!* Высокий процент ошибок!"
+        elif error_rate < 1:
+            message += "\n✅ Приложение работает стабильно"
+        
+        await update.message.reply_text(message, parse_mode='Markdown')
+    except Exception as e:
+        logger.error(f"Error in errors command: {e}")
+        await update.message.reply_text("❌ Ошибка получения данных об ошибках")
+
+async def users(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /users - активные пользователи"""
+    try:
+        response = requests.get(f'{GOCART_APP_URL}/api/metrics?format=json')
+        data = response.json()
+        
+        active = data['users']['active']
+        total = data['users']['total']
+        
+        message = (
+            f"👥 *Пользователи GoCart:*\n\n"
+            f"🟢 *Активных сейчас:* {active}\n"
+            f"📊 *Всего зарегистрировано:* {total}\n"
+        )
+        
+        await update.message.reply_text(message, parse_mode='Markdown')
+    except Exception as e:
+        logger.error(f"Error in users command: {e}")
+        await update.message.reply_text("❌ Ошибка получения данных о пользователях")
+
+async def pages(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /pages - просмотры страниц"""
+    try:
+        response = requests.get(f'{GOCART_APP_URL}/api/metrics?format=json')
+        data = response.json()
+        
+        pages_data = data['pages']
+        total_views = sum(pages_data.values())
+        
+        message = (
+            f"📄 *Просмотры страниц:*\n\n"
+            f"🏠 Главная: {pages_data['home']}\n"
+            f"🛍️ Магазин: {pages_data['shop']}\n"
+            f"🛒 Корзина: {pages_data['cart']}\n"
+            f"📦 Товары: {pages_data['product']}\n\n"
+            f"📊 *Всего просмотров:* {total_views}\n"
+        )
+        
+        await update.message.reply_text(message, parse_mode='Markdown')
+    except Exception as e:
+        logger.error(f"Error in pages command: {e}")
+        await update.message.reply_text("❌ Ошибка получения данных о просмотрах")
 
 # Webhook для AlertManager
 async def handle_alert(request):
@@ -275,6 +449,14 @@ def main():
     application.add_handler(CommandHandler("containers", containers))
     application.add_handler(CommandHandler("alerts", alerts))
     application.add_handler(CommandHandler("help", help_command))
+    
+    # Команды для мониторинга сайта
+    application.add_handler(CommandHandler("website", website))
+    application.add_handler(CommandHandler("orders", orders))
+    application.add_handler(CommandHandler("revenue", revenue))
+    application.add_handler(CommandHandler("errors", errors))
+    application.add_handler(CommandHandler("users", users))
+    application.add_handler(CommandHandler("pages", pages))
     
     # Webhook сервер для AlertManager
     app = web.Application()

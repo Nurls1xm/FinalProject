@@ -1,0 +1,268 @@
+{
+  "name": "GoCart Simple Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "telegram",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "telegram-webhook",
+      "name": "Telegram Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "webhookId": "telegram-hook"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:3000/api/health/containers",
+        "options": {}
+      },
+      "id": "get-health",
+      "name": "Get Container Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "1046597510",
+        "text": "=🏥 *КОНТЕЙНЕРЛЕРДІҢ ЖАҒДАЙЫ*\n\n{{ $json.containers ? $json.containers.map(c => `${c.status === 'running' ? '✅' : '❌'} ${c.name}: ${c.status}`).join('\\n') : 'Мәліметтер жоқ' }}\n\n📊 Барлығы: {{ $json.summary?.total || 0 }}\n✅ Жұмыс істейді: {{ $json.summary?.running || 0 }}\n\n🕐 {{ new Date().toLocaleString('kk-KZ') }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "send-telegram",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [680, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "GoCart Telegram Bot",
+          "name": "GoCart Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true } }}"
+      },
+      "id": "response",
+      "name": "Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "order-webhook",
+      "name": "Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [240, 500],
+      "webhookId": "order-hook"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=INSERT INTO orders (id, user_id, total, status, created_at) \nVALUES (\n  '{{ $json.body.order.id }}', \n  '{{ $json.body.order.userId }}', \n  {{ $json.body.order.total }}, \n  'ORDER_PLACED', \n  NOW()\n) \nON CONFLICT (id) DO UPDATE SET \n  total = EXCLUDED.total,\n  status = EXCLUDED.status\nRETURNING *;",
+        "options": {}
+      },
+      "id": "save-order",
+      "name": "Save Order",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [460, 500],
+      "credentials": {
+        "postgres": {
+          "id": "GoCart PostgreSQL",
+          "name": "GoCart PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "1046597510",
+        "text": "=🛒 *ЖАҢА ТАПСЫРЫС*\n\n📋 ID: {{ $json.body.order.id }}\n💰 Сумма: {{ $json.body.order.total }} ₸\n👤 Клиент: {{ $json.body.order.customer?.name || 'Белгісіз' }}\n📞 Телефон: {{ $json.body.order.customer?.phone || '-' }}\n\n🕐 {{ new Date().toLocaleString('kk-KZ') }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "notify-order",
+      "name": "Notify Order",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [680, 500],
+      "credentials": {
+        "telegramApi": {
+          "id": "GoCart Telegram Bot",
+          "name": "GoCart Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, orderId: $json.body.order.id } }}"
+      },
+      "id": "response-order",
+      "name": "Response Order",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 500]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "alert",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "alert-webhook",
+      "name": "Alert Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [240, 700],
+      "webhookId": "alert-hook"
+    },
+    {
+      "parameters": {
+        "chatId": "1046597510",
+        "text": "=🚨 *АЛЕРТ*\n\n⚠️ {{ $json.body.alerts?.[0]?.labels?.alertname || 'Unknown' }}\n📊 Severity: {{ $json.body.alerts?.[0]?.labels?.severity || 'unknown' }}\n💬 {{ $json.body.alerts?.[0]?.annotations?.description || 'No description' }}\n\n🕐 {{ new Date().toLocaleString('kk-KZ') }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "notify-alert",
+      "name": "Notify Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [460, 700],
+      "credentials": {
+        "telegramApi": {
+          "id": "GoCart Telegram Bot",
+          "name": "GoCart Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true } }}"
+      },
+      "id": "response-alert",
+      "name": "Response Alert",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 700]
+    }
+  ],
+  "connections": {
+    "Telegram Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get Container Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Container Health": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Telegram": {
+      "main": [
+        [
+          {
+            "node": "Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "Save Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Order": {
+      "main": [
+        [
+          {
+            "node": "Notify Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Order": {
+      "main": [
+        [
+          {
+            "node": "Response Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Webhook": {
+      "main": [
+        [
+          {
+            "node": "Notify Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Alert": {
+      "main": [
+        [
+          {
+            "node": "Response Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 3,
+  "updatedAt": "2026-05-01T00:00:00.000Z",
+  "versionId": "1"
+}

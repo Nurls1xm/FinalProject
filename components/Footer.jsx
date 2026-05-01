@@ -10,54 +10,55 @@ const Footer = () => {
     const TwitterIcon = () => (<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M18.3346 3.33368C18.3346 3.33368 17.7513 5.08368 16.668 6.16701C18.0013 14.5003 8.83464 20.5837 1.66797 15.8337C3.5013 15.917 5.33464 15.3337 6.66797 14.167C2.5013 12.917 0.417969 8.00034 2.5013 4.16701C4.33464 6.33368 7.16797 7.58368 10.0013 7.50034C9.2513 4.00034 13.3346 2.00034 15.8346 4.33368C16.7513 4.33368 18.3346 3.33368 18.3346 3.33368Z" stroke="#90A1B9" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /> </svg>)
     const LinkedinIcon = () => (<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M13.3346 6.66699C14.6607 6.66699 15.9325 7.19378 16.8702 8.13146C17.8079 9.06914 18.3346 10.3409 18.3346 11.667V17.5003H15.0013V11.667C15.0013 11.225 14.8257 10.801 14.5131 10.4885C14.2006 10.1759 13.7767 10.0003 13.3346 10.0003C12.8926 10.0003 12.4687 10.1759 12.1561 10.4885C11.8436 10.801 11.668 11.225 11.668 11.667V17.5003H8.33464V11.667C8.33464 10.3409 8.86142 9.06914 9.7991 8.13146C10.7368 7.19378 12.0086 6.66699 13.3346 6.66699Z" stroke="#90A1B9" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /> <path d="M5.0013 7.50033H1.66797V17.5003H5.0013V7.50033Z" stroke="#90A1B9" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /> <path d="M3.33464 5.00033C4.25511 5.00033 5.0013 4.25413 5.0013 3.33366C5.0013 2.41318 4.25511 1.66699 3.33464 1.66699C2.41416 1.66699 1.66797 2.41318 1.66797 3.33366C1.66797 4.25413 2.41416 5.00033 3.33464 5.00033Z" stroke="#90A1B9" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /> </svg>)
 
+    const WhatsAppIcon = () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" fill="currentColor"/></svg>)
+    const TelegramIcon = () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" fill="currentColor"/></svg>)
+    
     const linkSections = [
         {
             title: "ӨНІМДЕР",
             links: [
                 { text: "Құлаққаптар", path: '/', icon: null },
                 { text: "Динамиктер", path: '/', icon: null },
-                { text: "Смартфондар", path: '/', icon: null },
-                { text: "Ноутбуктар", path: '/', icon: null },
-            ]
-        },
-        {
-            title: "ВЕБ-САЙТ",
-            links: [
-                { text: "Басты бет", path: '/', icon: null },
-                { text: "Құпиялылық саясаты", path: '/', icon: null },
-                { text: "Plus мүшесі болу", path: '/pricing', icon: null },
-                { text: "Дүкеніңізді ашыңыз", path: '/create-store', icon: null },
+                { text: "Сағаттар", path: '/', icon: null },
             ]
         },
         {
             title: "БАЙЛАНЫС",
             links: [
-                { text: "+7 777 123 4567", path: '/', icon: MailIcon },
-                { text: "contact@example.com", path: '/', icon: PhoneIcon },
-                { text: "Алматы, Қазақстан", path: '/', icon: MapPinIcon }
+                { text: "+77761104692", path: '/', icon: PhoneIcon },
+                { text: "nypucjiam@gmail.com", path: '/', icon: MailIcon },
+                { text: "Астана, Қазақстан", path: '/', icon: MapPinIcon }
             ]
         }
     ];
 
     const socialIcons = [
-        { icon: FacebookIcon, link: "https://www.facebook.com" },
-        { icon: InstagramIcon, link: "https://www.instagram.com" },
-        { icon: TwitterIcon, link: "https://twitter.com" },
-        { icon: LinkedinIcon, link: "https://www.linkedin.com" },
+        { icon: WhatsAppIcon, link: "https://wa.me/77761104692", label: "+77761104692", color: "hover:text-[#25D366]" },
+        { icon: TelegramIcon, link: "https://t.me/Creeper2746", label: "@Creeper2746", color: "hover:text-[#0088cc]" },
+        { icon: WhatsAppIcon, link: "https://wa.me/77783551036", label: "+77783551036", color: "hover:text-[#25D366]" },
+        { icon: TelegramIcon, link: "https://t.me/amanzhol_aid", label: "@amanzhol_aid", color: "hover:text-[#0088cc]" },
+        { icon: WhatsAppIcon, link: "https://wa.me/77002771603", label: "+77002771603", color: "hover:text-[#25D366]" },
     ]
 
     return (
-        <footer className="mx-6 bg-white">
+        <footer id="footer" className="mx-6 bg-white">
             <div className="max-w-7xl mx-auto">
                 <div className="flex flex-col md:flex-row items-start justify-between gap-10 py-10 border-b border-slate-500/30 text-slate-500">
-                    <div>
+                    <div id="about">
                         <Link href="/" className="text-4xl font-semibold text-slate-700">
                             <span className="text-green-600">go</span>cart<span className="text-green-600 text-5xl leading-0">.</span>
                         </Link>
                         <p className="max-w-[410px] mt-6 text-sm text-justify">GoCart-қа қош келдіңіз, соңғы және ең ақылды гаджеттерге арналған сіздің негізгі орныңыз. Смартфондар мен ақылды сағаттардан бастап маңызды аксессуарларға дейін, біз сізге инновацияның ең жақсысын ұсынамыз - бәрі бір жерде.</p>
-                        <div className="flex items-center gap-3 mt-5">
+                        <div className="flex items-center gap-3 mt-5 flex-wrap">
                             {socialIcons.map((item, i) => (
-                                <Link href={item.link} key={i} className="flex items-center justify-center w-10 h-10 bg-slate-100 hover:scale-105 hover:border border-slate-300 transition rounded-full">
+                                <Link 
+                                    href={item.link} 
+                                    key={i} 
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`flex items-center justify-center w-10 h-10 bg-slate-100 hover:scale-110 hover:border border-slate-300 transition-all duration-300 rounded-full text-slate-500 ${item.color}`}
+                                    title={item.label}
+                                >
                                     <item.icon />
                                 </Link>
                             ))}
@@ -65,7 +66,7 @@ const Footer = () => {
                     </div>
                     <div className="flex flex-wrap justify-between w-full md:w-[45%] gap-5 text-sm ">
                         {linkSections.map((section, index) => (
-                            <div key={index}>
+                            <div key={index} id={section.title === "БАЙЛАНЫС" ? "contact" : undefined}>
                                 <h3 className="font-medium text-slate-700 md:mb-5 mb-3">{section.title}</h3>
                                 <ul className="space-y-2.5">
                                     {section.links.map((link, i) => (
@@ -80,7 +81,7 @@ const Footer = () => {
                     </div>
                 </div>
                 <p className="py-4 text-sm text-slate-500">
-                    Авторлық құқық 2025 © gocart Барлық құқықтар қорғалған.
+                    Авторлық құқық 2026 © gocart Барлық құқықтар қорғалған.
                 </p>
             </div>
         </footer>
